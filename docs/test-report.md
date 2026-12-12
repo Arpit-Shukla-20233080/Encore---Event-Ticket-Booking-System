@@ -1,8 +1,8 @@
 # Verification report
 
-**32 API and persistence tests passed. 15 browser tests passed.**
+**33 API and persistence tests passed. 15 browser tests passed.**
 
-Recorded 2026-12-12T11:05:05.947Z at source revision `08c35c9`. The production build and TypeScript check completed before these suites.
+Recorded 2026-12-12T11:20:29.403Z at source revision `b9a1239`. The production build and TypeScript check completed before these suites.
 
 | Environment | Value |
 | --- | --- |
@@ -17,8 +17,8 @@ Coverage measures the server modules loaded by the Node test suite. Browser cove
 | Module | Lines | Branches | Functions |
 | --- | ---: | ---: | ---: |
 | accounts.ts | 100.00% | 83.87% | 100.00% |
-| app.ts | 92.86% | 86.36% | 90.00% |
-| assistant.ts | 96.46% | 82.95% | 90.91% |
+| app.ts | 92.98% | 82.61% | 90.00% |
+| assistant.ts | 94.21% | 86.47% | 80.00% |
 | auth.ts | 100.00% | 100.00% | 100.00% |
 | bookings.ts | 100.00% | 100.00% | 100.00% |
 | bootstrap.ts | 95.06% | 92.31% | 75.00% |
@@ -30,6 +30,7 @@ Coverage measures the server modules loaded by the Node test suite. Browser cove
 | events.ts | 100.00% | 94.92% | 100.00% |
 | frontend.ts | 100.00% | 100.00% | 100.00% |
 | migrations.ts | 100.00% | 85.71% | 100.00% |
+| ollama.ts | 98.00% | 61.54% | 100.00% |
 | preferences.ts | 100.00% | 88.89% | 100.00% |
 | reports.ts | 100.00% | 100.00% | 100.00% |
 | scope.ts | 100.00% | 87.50% | 100.00% |
@@ -38,13 +39,14 @@ Coverage measures the server modules loaded by the Node test suite. Browser cove
 | studio.ts | 100.00% | 95.65% | 100.00% |
 | tickets.ts | 34.38% | 83.33% | 44.44% |
 | workspace.ts | 98.14% | 60.00% | 96.67% |
-| all files | 96.38% | 89.00% | 94.03% |
+| all files | 96.11% | 88.62% | 92.79% |
 
 ## API and persistence
 
 | Result | Test |
 | --- | --- |
 | Pass | recovery links are local, expire and revoke sessions once; profile verification survives a reset |
+| Pass | model-assisted discovery interprets a conversational request and keeps the actual ticket evidence |
 | Pass | nearby music includes concerts and ranks available shows before limiting the results |
 | Pass | registration normalizes email, hashes passwords and never grants a requested admin role |
 | Pass | login issues a revocable session and expires it at the time boundary |

@@ -96,6 +96,8 @@ Ask Encore prefers **Qwen2.5 3B Instruct** when the local Ollama service at `127
 
 Qwen interprets the question into a read-only lookup, category, name or activity keywords, date window, price ceiling, accessibility requirement and sort order. Express validates the fields, applies the signed-in user's permissions and builds the answer from SQLite records. For example, ask **I'd love to catch a gig in Whitefield. What's the cheapest ticket if I've only got 800 rupees?** The result shows the actual ticket price and links to the event. The answer identifies the model that handled the question. **Use instant search and lookup** skips inference. [Ollama structured outputs](https://docs.ollama.com/capabilities/structured-outputs)
 
+On the test laptop (Intel i5-13420H, 16 GiB RAM, Windows x64), a CPU-only Qwen load and first Whitefield budget query took 24.78 seconds. Ollama reported 2.00 GB loaded and zero VRAM. With that model warm, all 13 browser evaluation cases passed, including account boundaries, nearby music, family discovery, and the Whitefield budget. Model-backed answers took 2.31–3.56 seconds. The concurrent catalog request and checkout quote completed in 7 ms. A separate run with hardware acceleration answered the Whitefield question in 1.37 seconds. Run `npm run build` and `npm run evaluate -- --model` with Ollama running to repeat the evaluation. [Evaluation runner](scripts/evaluate.ts)
+
 ### Optional browser model
 
 ```sh
