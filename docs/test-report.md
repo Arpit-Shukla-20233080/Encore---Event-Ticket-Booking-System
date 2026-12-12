@@ -1,8 +1,8 @@
 # Verification report
 
-**31 API and persistence tests passed. 13 browser tests passed.**
+**32 API and persistence tests passed. 15 browser tests passed.**
 
-Recorded 2026-12-12T10:44:35.082Z at source revision `05452bd`. The production build and TypeScript check completed before these suites.
+Recorded 2026-12-12T11:05:05.947Z at source revision `08c35c9`. The production build and TypeScript check completed before these suites.
 
 | Environment | Value |
 | --- | --- |
@@ -18,7 +18,7 @@ Coverage measures the server modules loaded by the Node test suite. Browser cove
 | --- | ---: | ---: | ---: |
 | accounts.ts | 100.00% | 83.87% | 100.00% |
 | app.ts | 92.86% | 86.36% | 90.00% |
-| assistant.ts | 87.03% | 76.12% | 86.67% |
+| assistant.ts | 96.46% | 82.95% | 90.91% |
 | auth.ts | 100.00% | 100.00% | 100.00% |
 | bookings.ts | 100.00% | 100.00% | 100.00% |
 | bootstrap.ts | 95.06% | 92.31% | 75.00% |
@@ -38,13 +38,14 @@ Coverage measures the server modules loaded by the Node test suite. Browser cove
 | studio.ts | 100.00% | 95.65% | 100.00% |
 | tickets.ts | 34.38% | 83.33% | 44.44% |
 | workspace.ts | 98.14% | 60.00% | 96.67% |
-| all files | 95.54% | 88.44% | 93.81% |
+| all files | 96.38% | 89.00% | 94.03% |
 
 ## API and persistence
 
 | Result | Test |
 | --- | --- |
 | Pass | recovery links are local, expire and revoke sessions once; profile verification survives a reset |
+| Pass | nearby music includes concerts and ranks available shows before limiting the results |
 | Pass | registration normalizes email, hashes passwords and never grants a requested admin role |
 | Pass | login issues a revocable session and expires it at the time boundary |
 | Pass | bad credentials, invalid email and short passwords return actionable errors |
@@ -81,6 +82,8 @@ Coverage measures the server modules loaded by the Node test suite. Browser cove
 | Result | Test |
 | --- | --- |
 | Pass | sign-in, discovery, keyboard checkout, demo payment and organizer overview pass automated WCAG A/AA checks |
+| Pass | Ask Encore shows the closest available music first and links to the event |
+| Pass | Ask Encore offers a neighborhood when the browser denies location |
 | Pass | map and profile stay usable on mobile when tiles and model are unavailable |
 | Pass | organization owner investigates a change, exports rows and publishes a duplicate; staff see assigned guests |
 | Pass | registration, logout and password login survive a reload |
