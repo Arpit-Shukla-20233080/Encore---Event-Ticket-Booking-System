@@ -10,6 +10,8 @@ import { bookingRouter } from './bookings.ts'
 import { commerceRouter } from './commerce.ts'
 import { discoveryRouter } from './discovery.ts'
 import { studioRouter } from './studio.ts'
+import {workspaceRouter} from './workspace.ts'
+import {ticketRouter} from './tickets.ts'
 import { HttpError } from './errors.ts'
 
 export function createApp(
@@ -51,6 +53,8 @@ export function createApp(
       .all() as EventRow[]
     res.json(rows.map(eventView))
   })
+  app.use('/api/workspace',workspaceRouter(db,clock))
+  app.use('/api',ticketRouter(db,clock))
   app.use('/api/events', eventRouter(db, clock))
   app.use('/api', bookingRouter(db, clock))
   app.use('/api', commerceRouter(db, clock), discoveryRouter(db, clock), studioRouter(db, clock))

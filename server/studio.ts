@@ -12,9 +12,9 @@ export function studioRouter(db: DatabaseSync, clock: () => number) {
     const rows = db
       .prepare(
         `WITH names AS (SELECT venue AS name FROM events WHERE archived=0 UNION SELECT name FROM venues)
-   SELECT n.name,coalesce(v.address,'') AS address,coalesce(v.arrival,'') AS arrival,coalesce(v.accessibility,'') AS accessibility,
+   SELECT n.name,d.lat,d.lng,d.neighborhood,d.stepFree,d.transit,coalesce(v.address,'') AS address,coalesce(v.arrival,'') AS arrival,coalesce(v.accessibility,'') AS accessibility,
    (SELECT count(*) FROM events WHERE venue=n.name AND archived=0 AND startsAt>?) AS events
-   FROM names n LEFT JOIN venues v ON v.name=n.name ORDER BY n.name`,
+   FROM names n LEFT JOIN venues v ON v.name=n.name LEFT JOIN venue_details d ON d.name=n.name ORDER BY n.name`,
       )
       .all(new Date(clock()).toISOString())
     res.json(rows)

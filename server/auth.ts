@@ -1,3 +1,4 @@
+import {identity} from './scope.ts'
 import { createHash, randomBytes, randomUUID, scrypt, timingSafeEqual } from 'node:crypto'
 import { promisify } from 'node:util'
 import type { DatabaseSync } from 'node:sqlite'
@@ -30,7 +31,7 @@ export async function hashPassword(password: string) {
   return salt + '.' + key.toString('hex')
 }
 
-async function matches(password: string, encoded: string) {
+export async function matches(password: string, encoded: string) {
   const [salt, hex] = encoded.split('.')
   return timingSafeEqual((await derive(password, salt, 64)) as Buffer, Buffer.from(hex, 'hex'))
 }
@@ -50,7 +51,7 @@ export function authGuard(db: DatabaseSync, clock: () => number): RequestHandler
         )
         .get(session, clock())
     if (!user) throw new HttpError(401, 'UNAUTHENTICATED', 'Sign in to continue.')
-    res.locals.user = user
+    res.locals.user = identity(db,user as User)
     res.locals.session = session
     next()
   }
@@ -81,7 +82,7 @@ export function authRouter(db: DatabaseSync, clock: () => number) {
       user.id,
       clock() + lifetime,
     )
-    return { user, token }
+    return { user:identity(db,user), token }
   }
   router.post('/register', throttle, async (req, res) => {
     const { name, email, password } = registration.parse(req.body)

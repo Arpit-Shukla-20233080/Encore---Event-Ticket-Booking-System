@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import type { DatabaseSync, SQLInputValue } from 'node:sqlite'
 import { Router } from 'express'
 import { z } from 'zod'
+import {ownerOnly,authorizeEvent,audit} from './scope.ts'
 import { adminOnly } from './auth.ts'
 import { HttpError } from './errors.ts'
 import { transaction } from './store.ts'
@@ -20,6 +21,7 @@ const priceFilter = z
   .transform(Number)
   .pipe(money)
 const filters = z.object({
+  neighborhood:z.string().max(120).optional(),stepFree:z.enum(['1']).optional(),
   q: z.string().trim().max(120).optional(),
   name: z.string().trim().max(100).optional(),
   venue: z.string().trim().max(120).optional(),
@@ -41,6 +43,8 @@ function search(db: DatabaseSync, clock: () => number, input: unknown) {
     conditions.push(sql)
     args.push(...values)
   }
+  if(f.neighborhood)where('venue IN (SELECT name FROM venue_details WHERE neighborhood=? COLLATE NOCASE)',f.neighborhood)
+  if(f.stepFree)where('venue IN (SELECT name FROM venue_details WHERE stepFree=1)')
   if (f.q) where('(instr(lower(name),lower(?)) OR instr(lower(venue),lower(?)))', f.q, f.q)
   if (f.name) where('instr(lower(name),lower(?))>0', f.name)
   if (f.venue) where('instr(lower(venue),lower(?))>0', f.venue)
@@ -61,10 +65,12 @@ function search(db: DatabaseSync, clock: () => number, input: unknown) {
       .all(...args) as EventRow[]
   ).map(eventView)
 }
-export function eventRouter(db: DatabaseSync, clock: () => number) {
+export function eventRouter(db: DatabaseSync, clock: () => number,workspace=false) {
   const router = Router()
+  const guard=workspace?ownerOnly:adminOnly
+  router.param('id',(req,res,next,id)=>{if(workspace)authorizeEvent(db,res.locals.user,id);next()})
   router.get(['/', '/search'], (req, res) => res.json(search(db, clock, req.query)))
-  router.post('/', adminOnly, (req, res) => {
+  router.post('/', guard, (req, res) => {
     const e = eventFields.parse(req.body)
     const id = randomUUID()
     const created = transaction(db, () => {
@@ -82,11 +88,13 @@ export function eventRouter(db: DatabaseSync, clock: () => number) {
         Math.round(e.ticketPrice * 100),
         e.seatsAvailable,
       )
+      db.prepare('UPDATE events SET orgId=?,description=? WHERE id=?').run(res.locals.user.orgId??null,e.description??'',id)
+      audit(db,res.locals.user,'event.create',id,clock())
       return findEvent(db, id)
     })
     res.status(201).json(eventView(created))
   })
-  router.put('/:id', adminOnly, (req, res) => {
+  router.put('/:id', guard, (req, res) => {
     const patch = changes.parse(req.body)
     const updated = transaction(db, () => {
       const current = findEvent(db, req.params.id)
@@ -111,11 +119,13 @@ export function eventRouter(db: DatabaseSync, clock: () => number) {
         e.seatsAvailable,
         current.id,
       )
+      if(patch.description!==undefined)db.prepare('UPDATE events SET description=? WHERE id=?').run(patch.description,current.id)
+      audit(db,res.locals.user,'event.edit',current.id,clock(),current.orgId??undefined)
       return findEvent(db, current.id)
     })
     res.json(eventView(updated))
   })
-  router.post('/:id/add-seats', adminOnly, (req, res) => {
+  router.post('/:id/add-seats', guard, (req, res) => {
     const { seats } = z.object({ seats: count }).parse(req.body)
     const updated = transaction(db, () => {
       const event = findEvent(db, req.params.id)
@@ -124,11 +134,12 @@ export function eventRouter(db: DatabaseSync, clock: () => number) {
       db.prepare(
         'UPDATE events SET seatsAvailable=seatsAvailable+?,version=version+1 WHERE id=?',
       ).run(seats, event.id)
+      audit(db,res.locals.user,'event.addSeats',event.id,clock(),event.orgId??undefined)
       return findEvent(db, event.id)
     })
     res.json(eventView(updated))
   })
-  router.delete('/:id', adminOnly, (req, res) => {
+  router.delete('/:id', guard, (req, res) => {
     transaction(db, () => {
       const event = findEvent(db, req.params.id)
       const active = db
@@ -140,6 +151,7 @@ export function eventRouter(db: DatabaseSync, clock: () => number) {
           'ACTIVE_BOOKINGS',
           'This event has confirmed tickets and cannot be deleted.',
         )
+      audit(db,res.locals.user,'event.archive',event.id,clock(),event.orgId??undefined)
       db.prepare('UPDATE events SET archived=1,version=version+1 WHERE id=?').run(event.id)
     })
     res.sendStatus(204)

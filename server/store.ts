@@ -1,3 +1,4 @@
+import {migrate} from './migrations.ts'
 import { DatabaseSync } from 'node:sqlite'
 
 export function transaction<T>(db: DatabaseSync, work: () => T): T {
@@ -73,5 +74,6 @@ export function openStore(filename: string) {
     ) STRICT;
     CREATE INDEX IF NOT EXISTS bookings_activity ON bookings(bookedAt,eventId) WHERE status='confirmed';
   `)
+  migrate(db)
   return db
 }

@@ -1,4 +1,4 @@
-export type User = { id: string; name: string; email: string; role: 'admin' | 'user' }
+export type User = { id: string; name: string; email: string; role: 'admin' | 'user'; orgId?:string;workspaceRole?:'owner'|'staff' }
 export type Show = {
   id: string
   code: string
@@ -8,6 +8,9 @@ export type Show = {
   startsAt: string
   ticketPrice: number
   seatsAvailable: number
+  description?:string
+  policy?:string
+  orgId?:string|null
   version: number
 }
 export type Booking = {
@@ -51,6 +54,11 @@ export type Promotion = {
 export type Venue = {
   name: string
   address: string
+  neighborhood?:string
+  transit?:string
+  lat?:number|null
+  lng?:number|null
+  stepFree?:number
   arrival: string
   accessibility: string
   events: number

@@ -4,7 +4,7 @@ import { hashPassword } from './auth.ts'
 import { transaction } from './store.ts'
 
 // Sample transactions belong only to a local demo with an empty booking ledger.
-export async function seedStudio(db: DatabaseSync) {
+export async function seedStudio(db: DatabaseSync,date:string) {
   const marker = 'studioDemoSeeded'
   if (db.prepare('SELECT 1 FROM settings WHERE key=?').get(marker)) return
   const sampleHash = await hashPassword(randomUUID())
@@ -26,7 +26,7 @@ export async function seedStudio(db: DatabaseSync) {
     ]
     const untouched = !db.prepare('SELECT 1 FROM bookings LIMIT 1').get()
     const attendees = ['Neha Rao', 'Kabir Shah', 'Maya Iyer', 'Ravi Menon']
-    const ids = attendees.map(() => randomUUID())
+    const ids = attendees.map((_,i) => 'sample-'+i)
     if (untouched)
       attendees.forEach((name, i) =>
         db
@@ -42,7 +42,7 @@ export async function seedStudio(db: DatabaseSync) {
         arrival,
         'Contact the event desk to arrange access assistance.',
       )
-      if (!untouched || Date.parse(String(event.startsAt)) <= Date.now()) return
+      if (!untouched || Date.parse(String(event.startsAt)) <= Date.parse(date+'T00:00:00+05:30')) return
       const parties = [3, 1, 2, 4, 2, 0][i]
       for (let j = 0; j < parties; j++) {
         const seats = j + 1
@@ -57,13 +57,13 @@ export async function seedStudio(db: DatabaseSync) {
         db.prepare(
           'INSERT INTO bookings(id,userId,eventId,tickets,unitCents,totalCents,bookedAt) VALUES(?,?,?,?,?,?,?)',
         ).run(
-          randomUUID(),
+          `opening-${i}-${j}`,
           ids[j],
           event.id,
           seats,
           event.priceCents,
           Number(event.priceCents) * seats,
-          new Date(Date.now() - ((i + j) % 7) * 86400000).toISOString(),
+          new Date(Date.parse(date+"T00:00:00+05:30") - ((i + j) % 7) * 86400000).toISOString(),
         )
       }
     })

@@ -11,6 +11,7 @@ export const money = z
 export const count = z.number().int().min(1).max(1_000_000)
 const boundedText = (max: number) => z.string().trim().min(1).max(max)
 export const eventFields = z.object({
+  description:z.string().trim().max(1200).optional(),
   code: boundedText(32)
     .toUpperCase()
     .regex(/^[A-Z0-9][A-Z0-9_-]*$/),
@@ -32,6 +33,7 @@ export type EventRow = {
   priceCents: number
   seatsAvailable: number
   version: number
+  orgId?:string|null
   archived: number
 }
 export function eventView({ priceCents, archived: _archived, ...event }: EventRow): Show {

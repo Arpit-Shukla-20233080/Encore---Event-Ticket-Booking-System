@@ -13,7 +13,7 @@ const code = z
   .trim()
   .toUpperCase()
   .regex(/^[A-Z0-9_-]{2,24}$/)
-export const instrument = z.enum(['test_card', 'test_upi', 'test_wallet', 'test_decline'])
+export const instrument = z.enum(['test_card', 'test_upi', 'test_wallet', 'test_decline','test_bank','test_cancel','test_timeout'])
 type QuoteRow = {
   id: string
   userId: string
@@ -26,7 +26,7 @@ type QuoteRow = {
 }
 const promotionSelect = `SELECT p.code,p.percent,p.minCents/100.0 AS minSpend,p.maxUses AS "limit",p.active,p.eventId,
   (SELECT count(*) FROM payments pay JOIN quotes q ON q.id=pay.quoteId WHERE q.coupon=p.code) AS used FROM promotions p`
-function offers(db: DatabaseSync, where: string, ...args: string[]): Promotion[] {
+export function offers(db: DatabaseSync, where: string, ...args: string[]): Promotion[] {
   return db
     .prepare(promotionSelect + where)
     .all(...args)
@@ -88,12 +88,7 @@ export function validatePayment(
     )
   discount(db, q.coupon, e.id, tickets * e.priceCents)
   const due = tickets * q.unitCents - q.discountCents
-  if (due > 0 && method === 'test_decline')
-    throw new HttpError(
-      402,
-      'PAYMENT_DECLINED',
-      'The demo bank declined this card. Choose another payment method.',
-    )
+
   return { amount: due, method: due === 0 ? 'free' : method }
 }
 export function commerceRouter(db: DatabaseSync, clock: () => number) {
@@ -128,7 +123,7 @@ export function commerceRouter(db: DatabaseSync, clock: () => number) {
         expiresAt: Math.min(now + 15 * 60000, Date.parse(e.startsAt)),
       }
       db.prepare(
-        'DELETE FROM quotes WHERE expiresAt<=? AND NOT EXISTS (SELECT 1 FROM payments WHERE quoteId=quotes.id)',
+        'DELETE FROM quotes WHERE expiresAt<=? AND NOT EXISTS (SELECT 1 FROM payments WHERE quoteId=quotes.id) AND NOT EXISTS(SELECT 1 FROM payment_attempts WHERE quoteId=quotes.id)',
       ).run(now)
       db.prepare(
         'INSERT INTO quotes(id,userId,eventId,tickets,unitCents,discountCents,coupon,expiresAt) VALUES(?,?,?,?,?,?,?,?)',

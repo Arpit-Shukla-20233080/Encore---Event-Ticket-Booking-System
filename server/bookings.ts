@@ -113,6 +113,12 @@ export function bookingRouter(db: DatabaseSync, clock: () => number) {
         )
       const charge =
         quoteId && method ? validatePayment(db, quoteId, userId, event, tickets, method, now) : null
+      if(quoteId && charge && charge.amount>0 && ['test_timeout','test_cancel','test_decline'].includes(charge.method)){
+        const failures={test_timeout:[408,'timeout','The demo bank timed out. Retry this payment.'],test_cancel:[409,'cancelled','Authorization cancelled. Choose a method to retry.'],test_decline:[402,'declined','The demo bank declined this card. Choose another payment method.']} as const
+        const [status,outcome,message]=failures[charge.method as keyof typeof failures]
+        db.prepare('INSERT INTO payment_attempts(quoteId,method,outcome,occurredAt) VALUES(?,?,?,?)').run(quoteId,charge.method,outcome,new Date(now).toISOString())
+        return {error:new HttpError(status,'PAYMENT_'+outcome.toUpperCase(),message)}
+      }
       const debit = db
         .prepare(
           `UPDATE events SET seatsAvailable=seatsAvailable-?,version=version+1
@@ -139,9 +145,11 @@ export function bookingRouter(db: DatabaseSync, clock: () => number) {
         db.prepare(
           "INSERT INTO payments(bookingId,quoteId,reference,instrument,amountCents,status) VALUES(?,?,?,?,?,'captured')",
         ).run(id, quoteId, 'EP-' + randomUUID(), charge.method, charge.amount)
+      if(charge && quoteId)db.prepare("INSERT INTO payment_attempts(quoteId,method,outcome,occurredAt) VALUES(?,?,'captured',?)").run(quoteId,charge.method,new Date(now).toISOString())
       return { status: 201, booking: view(findBooking(db, id)) }
     })
-    res.status(result.status).json(result.booking)
+    if(result.error)throw result.error
+    res.status(result.status!).json(result.booking)
   })
   router.get('/bookings/me', (_req, res) => {
     const rows = db
@@ -165,6 +173,10 @@ export function bookingRouter(db: DatabaseSync, clock: () => number) {
       if (b.status === 'cancelled')
         throw new HttpError(409, 'ALREADY_CANCELLED', 'This booking was already cancelled.')
       beforeStart(b.startsAt, clock())
+      const instant=new Date(clock()).toISOString()
+      db.prepare('INSERT INTO cancellations VALUES(?,?)').run(b.bookingId,instant)
+      db.prepare('INSERT INTO notifications(userId,eventId,createdAt) SELECT userId,eventId,? FROM waitlist WHERE eventId=?').run(instant,b.id)
+      db.prepare('DELETE FROM waitlist WHERE eventId=?').run(b.id)
       db.prepare("UPDATE payments SET status='refunded' WHERE bookingId=?").run(b.bookingId)
       db.prepare('DELETE FROM admissions WHERE bookingId=?').run(b.bookingId)
       db.prepare("UPDATE bookings SET status='cancelled' WHERE id=?").run(b.bookingId)
