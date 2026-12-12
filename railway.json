@@ -1,0 +1,8 @@
+{
+  "$schema": "https://railway.com/railway.schema.json",
+  "build": { "builder": "DOCKERFILE" },
+  "deploy": {
+    "startCommand": "sh -ec 'test \"$RAILWAY_VOLUME_MOUNT_PATH\" = /data || { echo \"Mount the SQLite volume at /data before starting Encore.\" >&2; exit 1; }; node scripts/seed.ts --public-catalog && exec node server/main.ts'",
+    "healthcheckPath": "/api/health"
+  }
+}

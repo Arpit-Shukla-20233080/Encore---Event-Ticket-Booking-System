@@ -23,6 +23,37 @@ const lineup = [
   ['PRINT-06', 'Print Club Social', 'Museum of Art & Photography', 'Arts', 12, 15, 0, 0],
 ] as const
 
+function insertLineup(db: DatabaseSync, date: string, weekSpacing = 0) {
+  const insert = db.prepare(
+    'INSERT INTO events(id,code,name,venue,category,startsAt,priceCents,seatsAvailable) VALUES(?,?,?,?,?,?,?,?)',
+  )
+  lineup.forEach(([code, name, venue, category, days, hour, price, seats], index) => {
+    const startsAt = new Date(date + 'T' + String(hour).padStart(2, '0') + ':00:00+05:30')
+    startsAt.setUTCDate(startsAt.getUTCDate() + days + 7 * weekSpacing * index)
+    insert.run(
+      'encore-' + code,
+      code,
+      name,
+      venue,
+      category,
+      startsAt.toISOString(),
+      price * 100,
+      seats,
+    )
+  })
+}
+
+export function seedPublicCatalog(db: DatabaseSync) {
+  transaction(db, () => {
+    if (db.prepare("SELECT 1 FROM settings WHERE key='publicCatalog.v1'").get()) return
+    if (!db.prepare('SELECT 1 FROM events LIMIT 1').get()) {
+      const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' })
+      insertLineup(db, today, 1)
+    }
+    db.prepare('INSERT INTO settings VALUES(?,?)').run('publicCatalog.v1', '1')
+  })
+}
+
 export async function seedDemo(
   db: DatabaseSync,
   date = process.env.ENCORE_REFERENCE_DATE ||
@@ -44,24 +75,7 @@ export async function seedDemo(
     )
     insertUser.run('demo-guest', 'Alex Morgan', 'guest@encore.test', hash, 'user')
     insertUser.run('demo-admin', 'Alex Morgan', 'admin@encore.test', hash, 'admin')
-    const insert = db.prepare(
-      'INSERT INTO events(id,code,name,venue,category,startsAt,priceCents,seatsAvailable) VALUES(?,?,?,?,?,?,?,?)',
-    )
-    const today = date
-    for (const [code, name, venue, category, days, hour, price, seats] of lineup) {
-      const date = new Date(today + 'T' + String(hour).padStart(2, '0') + ':00:00+05:30')
-      date.setUTCDate(date.getUTCDate() + days)
-      insert.run(
-        'encore-' + code,
-        code,
-        name,
-        venue,
-        category,
-        date.toISOString(),
-        price * 100,
-        seats,
-      )
-    }
+    insertLineup(db, date)
     db.prepare('INSERT INTO settings VALUES(?,?)').run('demoSeeded', '1')
   })
   await seedStudio(db, date)
