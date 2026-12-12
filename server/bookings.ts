@@ -5,7 +5,7 @@ import type { Booking } from '../shared/contracts.ts'
 import { z } from 'zod'
 import { count, money, eventView, findEvent, type EventRow } from './catalog.ts'
 import { HttpError } from './errors.ts'
-import { transaction } from './store.ts'
+import { transaction } from './transaction.ts'
 import { instrument, validatePayment } from './commerce.ts'
 
 type JoinedBooking = EventRow & {

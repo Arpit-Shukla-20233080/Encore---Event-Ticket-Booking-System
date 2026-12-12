@@ -1,9 +1,9 @@
 import { Router } from 'express'
 import type { DatabaseSync } from 'node:sqlite'
 import { z } from 'zod'
-import { adminOnly } from './auth.ts'
+import { adminOnly } from './scope.ts'
 import { HttpError } from './errors.ts'
-import { transaction } from './store.ts'
+import { transaction } from './transaction.ts'
 import type { Overview } from '../shared/contracts.ts'
 
 export function studioRouter(db: DatabaseSync, clock: () => number) {

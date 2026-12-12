@@ -65,7 +65,13 @@ function Dashboard({
   }, [workspace, page])
   let utility: ReactNode
   if (page === 'profile')
-    utility = <ProfilePage workspace={workspace} demo={demo} refresh={refreshIdentity} />
+    utility = (
+      <ProfilePage
+        workspace={workspace}
+        demo={demo && import.meta.env.MODE !== 'pages'}
+        refresh={refreshIdentity}
+      />
+    )
   else if (page === 'help') utility = <Help workspace={workspace} />
   else if (demo && accountFlow(page))
     utility = (

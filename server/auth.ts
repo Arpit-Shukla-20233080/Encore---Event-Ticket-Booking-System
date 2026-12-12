@@ -6,7 +6,7 @@ import { Router, type RequestHandler } from 'express'
 import { rateLimit } from 'express-rate-limit'
 import { z } from 'zod'
 import { HttpError } from './errors.ts'
-import { transaction } from './store.ts'
+import { transaction } from './transaction.ts'
 import type { User } from '../shared/contracts.ts'
 
 const derive = promisify(scrypt)
@@ -57,11 +57,7 @@ export function authGuard(db: DatabaseSync, clock: () => number): RequestHandler
   }
 }
 
-export const adminOnly: RequestHandler = (_req, res, next) => {
-  if (res.locals.user.role !== 'admin')
-    throw new HttpError(403, 'ADMIN_REQUIRED', 'An administrator account is required.')
-  next()
-}
+export { adminOnly } from './scope.ts'
 
 export function authRouter(db: DatabaseSync, clock: () => number) {
   const router = Router()

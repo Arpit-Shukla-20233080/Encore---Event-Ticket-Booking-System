@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import type { DatabaseSync } from 'node:sqlite'
 import { hashPassword } from './auth.ts'
-import { transaction } from './store.ts'
+import { transaction } from './transaction.ts'
 
 // Sample transactions belong only to a local demo with an empty booking ledger.
 export async function seedStudio(db: DatabaseSync, date: string) {

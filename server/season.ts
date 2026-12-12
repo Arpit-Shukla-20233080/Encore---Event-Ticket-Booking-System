@@ -1,5 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite'
-import { transaction } from './store.ts'
+import { transaction } from './transaction.ts'
 import { hashPassword } from './auth.ts'
 
 const places = [

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { ArrowUpRight, Check } from 'lucide-react'
-import { currency, dateLabel, timeLabel, message, send, type Booking } from './api'
+import { request, currency, dateLabel, timeLabel, message, send, type Booking } from './api'
 import { Modal, Empty, ErrorNote, Retry, useRemote } from './ui'
 
 export default function Bookings({
@@ -102,7 +102,23 @@ export default function Bookings({
                     {b.status === 'confirmed' ? 'Confirmed' : 'Cancelled'}
                   </span>
                   {b.status === 'confirmed' && (
-                    <a className="text-link" download href={'/api/bookings/' + b.id + '/calendar'}>
+                    <a
+                      className="text-link"
+                      download
+                      href={'/api/bookings/' + b.id + '/calendar'}
+                      onClick={async (event) => {
+                        if (import.meta.env.MODE !== 'pages') return
+                        event.preventDefault()
+                        const res = await request('/bookings/' + b.id + '/calendar')
+                        if (!res.ok) return
+                        const url = URL.createObjectURL(await res.blob())
+                        const link = document.createElement('a')
+                        link.href = url
+                        link.download = 'encore-event.ics'
+                        link.click()
+                        setTimeout(() => URL.revokeObjectURL(url), 1000)
+                      }}
+                    >
                       Add to calendar
                     </a>
                   )}

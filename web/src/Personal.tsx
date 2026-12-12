@@ -133,25 +133,27 @@ export function ProfilePage({
             )}
             <button className="btn primary">Save profile</button>
           </form>
-          <form className="studio-panel form-stack" onSubmit={(e) => save(e, true)}>
-            <h2>Change password</h2>
-            <label>
-              Current password
-              <input type="password" autoComplete="current-password" name="current" required />
-            </label>
-            <label>
-              New password
-              <input
-                type="password"
-                name="password"
-                autoComplete="new-password"
-                minLength={10}
-                maxLength={128}
-                required
-              />
-            </label>
-            <button className="btn outline">Change password</button>
-          </form>
+          {import.meta.env.MODE !== 'pages' && (
+            <form className="studio-panel form-stack" onSubmit={(e) => save(e, true)}>
+              <h2>Change password</h2>
+              <label>
+                Current password
+                <input type="password" autoComplete="current-password" name="current" required />
+              </label>
+              <label>
+                New password
+                <input
+                  type="password"
+                  name="password"
+                  autoComplete="new-password"
+                  minLength={10}
+                  maxLength={128}
+                  required
+                />
+              </label>
+              <button className="btn outline">Change password</button>
+            </form>
+          )}
         </div>
       ) : (
         <p>Loading profile…</p>

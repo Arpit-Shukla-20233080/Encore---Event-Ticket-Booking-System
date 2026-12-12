@@ -1,5 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite'
-import { transaction } from './store.ts'
+import { transaction } from './transaction.ts'
 
 // Version zero is the assessment database. Its tables and primary keys stay in place.
 export function migrate(db: DatabaseSync) {

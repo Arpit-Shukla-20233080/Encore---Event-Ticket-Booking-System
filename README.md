@@ -4,6 +4,10 @@
 
 **Full-Stack Event Ticketing & Organizer Analytics Platform for Bengaluru**
 
+[Open the live ticket-booking demo](https://arpit-shukla-20233080.github.io/Encore---Event-Ticket-Booking-System/)
+
+Choose **Attendee** to book tickets or **Organizer** to explore sales. The GitHub Pages demo saves changes in your browser and simulates every payment.
+
 React · TypeScript · Express · Built-in Node SQLite · Idempotent Checkout · Multi-Org Studio · Local Qwen2.5 Assistant · Playwright E2E
 
 ![Node.js 24.12+](https://img.shields.io/badge/Node.js-24.12%2B-417E38)

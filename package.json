@@ -10,6 +10,7 @@
     "model:setup": "node scripts/model-setup.mjs",
     "evaluate": "node scripts/evaluate.ts",
     "start": "node server/main.ts",
+    "build:pages": "node scripts/build-pages.mjs",
     "dev": "node scripts/dev.mjs",
     "dev:api": "node --watch server/main.ts",
     "dev:web": "vite --config vite.config.ts",
@@ -45,7 +46,10 @@
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
     "@vitejs/plugin-react": "^5.1.0",
+    "idb-keyval": "^6.3.0",
+    "path-to-regexp": "^8.4.2",
     "prettier": "^3.10.2",
+    "sql.js": "^1.14.1",
     "tailwindcss": "^4.1.0",
     "typescript": "~5.9.0",
     "vite": "^7.2.0"
