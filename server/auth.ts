@@ -1,15 +1,15 @@
 import { identity } from './scope.ts'
-import { createHash, randomBytes, randomUUID, scrypt, timingSafeEqual } from 'node:crypto'
-import { promisify } from 'node:util'
+import { randomUUID } from 'node:crypto'
+import { digest, createToken, hashPassword, matches } from './credentials.ts'
+export { hashPassword, matches } from './credentials.ts'
 import type { DatabaseSync } from 'node:sqlite'
 import { Router, type RequestHandler } from 'express'
 import { rateLimit } from 'express-rate-limit'
 import { z } from 'zod'
 import { HttpError } from './errors.ts'
-import { transaction } from './store.ts'
+import { transaction } from './transaction.ts'
 import type { User } from '../shared/contracts.ts'
 
-const derive = promisify(scrypt)
 const email = z.string().trim().toLowerCase().email().max(254)
 const login = z.object({ email, password: z.string().min(1).max(128) })
 const registration = login.extend({
@@ -17,23 +17,11 @@ const registration = login.extend({
   password: z.string().min(10).max(128),
 })
 const lifetime = 7 * 86400_000
-const digest = (token: string) => createHash('sha256').update(token).digest('hex')
 const cookie = {
   httpOnly: true,
   sameSite: 'strict' as const,
   secure: process.env.NODE_ENV === 'production',
   path: '/',
-}
-
-export async function hashPassword(password: string) {
-  const salt = randomBytes(16).toString('hex')
-  const key = (await derive(password, salt, 64)) as Buffer
-  return salt + '.' + key.toString('hex')
-}
-
-export async function matches(password: string, encoded: string) {
-  const [salt, hex] = encoded.split('.')
-  return timingSafeEqual((await derive(password, salt, 64)) as Buffer, Buffer.from(hex, 'hex'))
 }
 
 export function authGuard(db: DatabaseSync, clock: () => number): RequestHandler {
@@ -57,11 +45,7 @@ export function authGuard(db: DatabaseSync, clock: () => number): RequestHandler
   }
 }
 
-export const adminOnly: RequestHandler = (_req, res, next) => {
-  if (res.locals.user.role !== 'admin')
-    throw new HttpError(403, 'ADMIN_REQUIRED', 'An administrator account is required.')
-  next()
-}
+export { adminOnly } from './scope.ts'
 
 export function authRouter(db: DatabaseSync, clock: () => number) {
   const router = Router()
@@ -75,7 +59,7 @@ export function authRouter(db: DatabaseSync, clock: () => number) {
     },
   })
   function issue(user: User) {
-    const token = randomBytes(32).toString('base64url')
+    const token = createToken()
     db.prepare('DELETE FROM sessions WHERE expiresAt<=?').run(clock())
     db.prepare('INSERT INTO sessions VALUES (?,?,?)').run(
       digest(token),

@@ -60,3 +60,9 @@ export function audit(
     new Date(now).toISOString(),
   )
 }
+
+export const adminOnly: RequestHandler = (_req, res, next) => {
+  if (res.locals.user.role !== 'admin')
+    throw new HttpError(403, 'ADMIN_REQUIRED', 'An administrator account is required.')
+  next()
+}

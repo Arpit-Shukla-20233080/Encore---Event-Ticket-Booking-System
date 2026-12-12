@@ -84,6 +84,12 @@ export default function Auth({
           </section>
         )}
         <div className="auth-form">
+          {import.meta.env.MODE === 'pages' && (
+            <p>
+              Demo accounts and tickets stay in this browser. Use fictional details and a demo
+              password.
+            </p>
+          )}
           {!studio && (
             <span className="section-kicker">
               <i />
@@ -176,7 +182,9 @@ export default function Auth({
           )}
           {demo && (
             <div className="demo-panel">
-              <span className="overline">EXPLORE A LOCAL DEMO</span>
+              <span className="overline">
+                {import.meta.env.MODE === 'pages' ? 'DEMO WORKSPACES' : 'EXPLORE A LOCAL DEMO'}
+              </span>
               <div>
                 {!studio && (
                   <button

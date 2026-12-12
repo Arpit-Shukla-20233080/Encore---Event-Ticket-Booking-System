@@ -2,7 +2,7 @@ import { Router } from 'express'
 import type { DatabaseSync } from 'node:sqlite'
 import { findEvent, eventView } from './catalog.ts'
 import { HttpError } from './errors.ts'
-import { transaction } from './store.ts'
+import { transaction } from './transaction.ts'
 const icsText = (s: string) =>
   s
     .replaceAll('\\', '\\\\')
@@ -17,8 +17,9 @@ const utc = (s: string) =>
 function fold(line: string) {
   let result = '',
     len = 0
+  const encoder = new TextEncoder()
   for (const ch of line) {
-    const size = Buffer.byteLength(ch)
+    const size = encoder.encode(ch).length
     if (len + size > 75) {
       result += '\r\n '
       len = 1

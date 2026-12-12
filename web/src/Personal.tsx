@@ -265,6 +265,15 @@ function AnswerDetails({ answer, workspace }: { answer: AssistantAnswer; workspa
       <small>{answer.mode}</small>
       {answer.model && <span className="answer-model"> · {answer.model}</span>}
       <h2>{answer.summary}</h2>
+      {answer.nextEvent && (
+        <p>
+          Next available match
+          <br />
+          <a className="text-link" href={answer.nextEvent.href}>
+            {answer.nextEvent.text}
+          </a>
+        </p>
+      )}
       {!!answer.facts.length && (
         <ul className="assistant-results">
           {answer.facts.map((f) => (
@@ -395,22 +404,33 @@ function NearbyAnswers({
 }
 
 export function Help({ workspace = 'attendee' }: { workspace?: Workspace }) {
-  const config = useRemote<{ model: boolean; ollama?: string }>('/config', 0),
-    [fast, setFast] = useState(false)
+  const config = useRemote<{ model: boolean; ollama?: string; browserModel?: boolean }>(
+      '/config',
+      0,
+    ),
+    [fast, setFast] = useState(import.meta.env.MODE === 'pages')
+  const [modelStatus, setModelStatus] = useState('')
+  useEffect(() => {
+    const update = (event: Event) => setModelStatus((event as CustomEvent<string>).detail)
+    window.addEventListener('encore:model-status', update)
+    return () => window.removeEventListener('encore:model-status', update)
+  }, [])
   const [question, set] = useState(''),
     [result, setResult] = useState<AssistantAnswer | null>(null),
     [submitted, setSubmitted] = useState(''),
     [error, setError] = useState(''),
     [busy, setBusy] = useState(false)
+  const planner = config.data?.ollama || (config.data?.browserModel ? 'Qwen2.5 3B' : undefined)
   async function ask(e: FormEvent) {
     e.preventDefault()
     setBusy(true)
     setError('')
     setResult(null)
     setSubmitted(question)
+    setModelStatus('')
     try {
       setResult(
-        config.data?.ollama && !fast
+        planner && !fast
           ? await send('/assistant', { question, inference: 'ollama' })
           : config.data?.model && !fast
             ? await (await import('./inference')).answer(question)
@@ -435,6 +455,9 @@ export function Help({ workspace = 'attendee' }: { workspace?: Workspace }) {
           <label>
             <input type="checkbox" checked={fast} onChange={(e) => setFast(e.target.checked)} /> Use
             instant search and lookup
+            {config.data.browserModel && (
+              <small>Uncheck to run Qwen on this device. The first use downloads about 2 GB.</small>
+            )}
           </label>
         )}
         <label>
@@ -453,13 +476,16 @@ export function Help({ workspace = 'attendee' }: { workspace?: Workspace }) {
         </label>
         <button className="btn primary" disabled={busy || config.loading}>
           {busy
-            ? config.data?.ollama && !fast
-              ? 'Searching with ' + config.data.ollama + '…'
+            ? planner && !fast
+              ? 'Searching with ' + planner + '…'
               : 'Looking up your answer…'
             : 'Ask Encore'}
         </button>
       </form>
       {error && <ErrorNote>{error}</ErrorNote>}
+      {modelStatus && (busy || result?.mode === 'Search and lookup') && (
+        <p role="status">{modelStatus}</p>
+      )}
       {result &&
         (result.neighborhoods && result.facts.length ? (
           <NearbyAnswers initial={result} question={submitted} workspace={workspace} />

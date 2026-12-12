@@ -4,6 +4,7 @@ import { Compass, MapPin, Sparkles, Ticket, MessageCircle } from 'lucide-react'
 import WorkspaceAccount, { RestrictedPage } from './WorkspaceAccount'
 import { workspaceRoute, accountFlow } from './workspaces'
 import { api, ApiError, message, type Show, type User } from './api'
+import { pagesChanges } from './pagesChanges'
 import { AccountFlow, ProfilePage, Help, Notifications } from './Personal'
 import { VenuePage } from './Map'
 import EventPage from './EventPage'
@@ -57,7 +58,11 @@ function Dashboard({
   }
   useEffect(() => {
     window.addEventListener('focus', refresh)
-    return () => window.removeEventListener('focus', refresh)
+    pagesChanges?.addEventListener('message', refresh)
+    return () => {
+      window.removeEventListener('focus', refresh)
+      pagesChanges?.removeEventListener('message', refresh)
+    }
   }, [])
   useEffect(() => {
     window.scrollTo(0, 0)

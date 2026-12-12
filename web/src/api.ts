@@ -8,8 +8,12 @@ export class ApiError extends Error {
   }
 }
 
-export async function api<T>(path: string, options: RequestInit = {}): Promise<T> {
-  const res = await fetch('/api' + path, {
+export async function request(path: string, options: RequestInit = {}) {
+  if (import.meta.env.MODE === 'pages') {
+    const { demoFetch } = await import('../pages/transport.js')
+    return demoFetch(path, options)
+  }
+  return fetch('/api' + path, {
     ...options,
     credentials: 'same-origin',
     headers: {
@@ -17,6 +21,10 @@ export async function api<T>(path: string, options: RequestInit = {}): Promise<T
       ...options.headers,
     },
   })
+}
+
+export async function api<T>(path: string, options: RequestInit = {}): Promise<T> {
+  const res = await request(path, options)
   if (res.status === 204) return undefined as T
   const data = await res.json()
   if (!res.ok) {

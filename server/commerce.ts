@@ -2,10 +2,10 @@ import { randomUUID } from 'node:crypto'
 import type { DatabaseSync } from 'node:sqlite'
 import { Router } from 'express'
 import { z } from 'zod'
-import { adminOnly } from './auth.ts'
+import { adminOnly } from './scope.ts'
 import { count, money, findEvent, type EventRow } from './catalog.ts'
 import { HttpError } from './errors.ts'
-import { transaction } from './store.ts'
+import { transaction } from './transaction.ts'
 import type { Promotion, Quote } from '../shared/contracts.ts'
 
 const code = z

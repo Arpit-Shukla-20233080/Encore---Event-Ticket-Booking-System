@@ -1,21 +1,7 @@
 import { migrate } from './migrations.ts'
 import { DatabaseSync } from 'node:sqlite'
 
-export function transaction<T>(
-  db: DatabaseSync,
-  work: () => T,
-  mode: 'read' | 'write' = 'write',
-): T {
-  db.exec(mode === 'read' ? 'BEGIN' : 'BEGIN IMMEDIATE')
-  try {
-    const value = work()
-    db.exec('COMMIT')
-    return value
-  } catch (error) {
-    db.exec('ROLLBACK')
-    throw error
-  }
-}
+export { transaction } from './transaction.ts'
 
 export function openStore(filename: string) {
   const db = new DatabaseSync(filename)

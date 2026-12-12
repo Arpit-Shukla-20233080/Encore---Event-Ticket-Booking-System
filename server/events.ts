@@ -3,9 +3,9 @@ import type { DatabaseSync, SQLInputValue } from 'node:sqlite'
 import { Router } from 'express'
 import { z } from 'zod'
 import { ownerOnly, authorizeEvent, audit } from './scope.ts'
-import { adminOnly } from './auth.ts'
+import { adminOnly } from './scope.ts'
 import { HttpError } from './errors.ts'
-import { transaction } from './store.ts'
+import { transaction } from './transaction.ts'
 
 import { money, count, eventFields, findEvent, eventView, type EventRow } from './catalog.ts'
 
