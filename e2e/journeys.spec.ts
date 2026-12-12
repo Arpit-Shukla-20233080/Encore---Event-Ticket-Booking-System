@@ -8,7 +8,7 @@ async function picture(page: Page, name: string) {
     await page.screenshot({
       path: 'docs/screenshots/' + name + '.jpg',
       quality: 84,
-      fullPage: true,
+      fullPage: name !== 'checkout',
     })
   }
 }
@@ -51,6 +51,7 @@ test('discover, filter, book two tickets and return them through My bookings', a
   await expect(page.locator('article.event-card')).toHaveCount(3)
   await page.getByRole('button', { name: 'Clear filters' }).click()
   await page.getByRole('searchbox', { name: 'Search events' }).fill('Windmills')
+  await expect(page.locator('article.event-card')).toHaveCount(1)
   const card = page.locator('article.event-card').filter({ hasText: 'The Jazz Assembly' })
   await card.getByRole('button', { name: 'Book tickets' }).click()
   await page.getByRole('button', { name: 'Add one ticket' }).click()
@@ -70,6 +71,7 @@ test('discover, filter, book two tickets and return them through My bookings', a
 test('organizer creates, edits, replenishes and deletes an event', async ({ page }) => {
   await demo(page, 'organizer')
   await page.getByRole('link', { name: 'Organizer' }).click()
+  await expect(page.getByRole('table')).toBeVisible()
   await picture(page, 'organizer')
   await page.getByRole('button', { name: 'Add event' }).click()
   const form = page.getByRole('dialog')

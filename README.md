@@ -54,7 +54,7 @@ npm run report
 
 `npm run report` type-checks, builds, runs the API suite with coverage gates, tests the compiled application in a browser, and writes the measured results to disk. The browser suite launches an isolated server on port 4317 with a temporary database. To use installed Google Chrome, set `PLAYWRIGHT_CHANNEL=chrome`. To regenerate the screenshots as part of the run, set `ENCORE_SCREENSHOTS=1`. Linux CI installs browser libraries via `npx playwright install --with-deps chromium`.
 
-**The recorded run passed 18 API and persistence tests and 6 browser tests.** It exercised separate SQLite writers, transaction rollback, stale quotes, lost responses, authorization, mobile layout, keyboard operation and automated accessibility checks. Every push and pull request is configured to rerun formatting, build and verification. [Dated test report](docs/test-report.md) · [CI workflow](.github/workflows/verify.yml)
+**The recorded run passed 19 server tests and 6 browser tests.** It exercised separate SQLite writers, transaction rollback, stale quotes, lost responses, authorization, mobile layout, keyboard operation and automated accessibility checks. Every push and pull request is configured to rerun formatting, build and verification. [Dated test report](docs/test-report.md) · [CI workflow](.github/workflows/verify.yml)
 
 ### Assessment requirements and evidence
 
