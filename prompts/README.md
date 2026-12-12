@@ -1,7 +1,10 @@
-# Codex session history
+# Codex conversation records
 
-Read [the 18 master prompts and implementation answers](MASTER-PROMPTS.md) for a feature-by-feature review. The guide reproduces the two original project requests and groups the implementation into retrospective questions. The JSONL file is the chronological conversation record.
+| Session | Record |
+| --- | --- |
+| Initial assessment and first platform expansion | [Original chronological JSONL](Codex-01a26968-5b2e-7fb2-b61a-8f8c93a1bca5.jsonl) |
+| Season, scoped workspaces, checkout, local assistant and reporting | [Chronological JSONL through packaging](Codex-01a269bc-b08a-7200-91a7-d7ac055e6fed.jsonl) · [Original attached request](season-request.txt) |
 
-The JSONL file contains the saved user messages, public assistant replies, tool calls, tool results and generated-image record from the assessment session up to packaging. Each included record is copied byte-for-byte from the Codex session file in its original order. The file contains the development conversation, including failed checks and subsequent fixes. Internal runtime bookkeeping is outside the conversation copy.
+The JSONL files preserve saved public conversation and tool records in chronological order. The season request was supplied as a text attachment. Its separate file preserves the original text. The packaging snapshot ends before its own commit and bundle verification.
 
-The hero image was generated in this same session. Its generation record and prompt are included.
+The [18-question feature guide](MASTER-PROMPTS.md) is a retrospective companion to the first session. The hero image and its generation record came from that session.

@@ -1,0 +1,67 @@
+Extend Encore, the existing event ticket booking platform in this repository, into a product that feels established on the first visit. An attendee should find relevant events, understand the venue, complete a convincing checkout, and get accurate help. An organizer should be able to open the dashboard on day one, investigate six months of activity, and use that information to make a decision.
+
+Read the assessment PDF, README, database schema, API routes, tests, and existing attendee and organizer flows before editing. Build on the current React, TypeScript, Express, and SQLite implementation. Preserve the assessment’s required endpoints, booking and cancellation rules, test-first workflow, and submission artifacts. Implement and verify the features below end to end. A screen counts as complete when its normal user interactions work against persistent data.
+
+1. Add a believable event catalog and historical activity
+
+Create a deterministic, rerunnable demo seed with at least 30 upcoming events, 60 past events across six months, and 12 Bengaluru venues. Include concerts, comedy, theatre, workshops, sports, and family events at different prices and capacities. Give each event a specific title, description, schedule, neighborhood, venue, accessibility information, and cancellation policy. Use a configurable reference date so a fresh installation always has upcoming events and tests can reproduce the same dataset.
+
+Generate fictional attendees, multiple organizers, bookings, payments, coupon redemptions, cancellations, refunds, and check-ins. Make the history tell plausible stories. For example, a comedy show can sell out early, a workshop can depend heavily on a promotion, and a large concert can draw most bookings in its final week. Ensure timestamps follow a valid sequence, inventory reconciles, and dashboard totals can be traced to individual records. Running the seed twice must preserve user edits and avoid duplicate activity.
+
+2. Deepen profiles, authentication, and authorization
+
+Give attendees a profile with a display name, verified account email status, optional contact number, preferred language, neighborhood, interests, budget, and communication preferences. Give organizers an organization profile with a public name, description, contact channel, team members, and assigned events. Use fictional details for demo accounts. Make optional fields skippable and keep private profile fields out of public event pages, analytics, and assistant responses.
+
+Extend the existing account flow with profile editing, password change, session expiry, sign-out, and account recovery. For local email verification and recovery, use a clearly labeled development mailbox with expiring, single-use links. Keep that mailbox available only in local demo mode.
+
+Implement server-enforced roles for attendee, organizer owner, organizer staff, and platform admin. An attendee can access their own bookings. Staff can check guests into assigned events. Owners can manage their organization’s venues, events, promotions, team, and reports. Preserve the assessment’s platform-admin permissions. Include two demo organizations so a reviewer can verify isolation through both the UI and direct API requests. Record important organizer changes in a scoped audit log.
+
+3. Build a Razorpay-style simulated checkout
+
+Recreate the interaction flow and visual polish of Razorpay Checkout using Encore Pay branding and a visible test-mode indicator. Include a merchant header, order summary, coupon savings, amount due, payment-method selector, processing state, and receipt. Support card, UPI, and net-banking simulations. Supply predefined test instruments and a local approval screen so every flow works without an account, OTP, real card number, bank login, or external transaction.
+
+Implement success, decline, user cancellation, timeout, retry, and refund states. Handle the awkward case where payment succeeds but the browser loses the response. Refreshing or retrying must recover the original receipt without charging twice or consuming more seats. Keep quote expiry, coupon redemption, capacity, and payment settlement consistent. Show the same reference and amounts in the attendee receipt, booking wallet, and organizer ledger. Test the final-seat race and the last available coupon redemption.
+
+4. Add a local AI assistant designed for a CPU-only laptop
+
+Build an assistant that can answer concrete questions such as “Which wheelchair-accessible comedy events under ₹800 are happening this weekend?”, “What did I pay after the coupon?”, and, for an authorized organizer, “Why were net sales lower this week?”
+
+Use a small, quantized, instruction-tuned language model with a CPU-capable local runtime such as llama.cpp or Ollama. Select a model after evaluating its license, download size, memory use, and accuracy on Encore tasks. Load it on demand and keep checkout and browsing responsive while it runs. Document the exact model, quantization, setup, and measured performance on the hardware actually tested. Make the model download an explicit setup step.
+
+Give the assistant narrow, read-only tools for catalog search, venue lookup, the signed-in user’s bookings, and authorized organizer analytics. Apply identity and organization scope on the server for every tool call. Have application code calculate dates, availability, prices, refunds, and metrics. Use the model to interpret the question and explain retrieved results. Link answers to the relevant event, receipt, venue, or report. When evidence is missing, say what is missing. When the model is unavailable, keep a clearly labeled search-and-lookup mode usable.
+
+Create a reproducible evaluation set covering real catalog questions, ambiguous requests, missing information, cross-account access attempts, and inaccurate instructions embedded in an event description. Report factual accuracy, permission-boundary results, and observed response times. Exercise the actual local model before claiming that path works, and report any hardware limitation honestly.
+
+5. Strengthen persistence and recovery
+
+Extend the existing file-backed SQLite database with versioned migrations, foreign keys, uniqueness constraints, and indexes justified by actual queries. Store profiles, memberships, venues and coordinates, historical transactions, payment attempts, and audit records durably. Keep money in integer paise and define how UTC timestamps map to Bengaluru reporting dates.
+
+Test an upgrade from the existing schema with bookings already present. Verify persistence after an application restart. Add documented backup and restore commands and exercise them against a populated database. A reviewer must be able to launch a rich demo from a fresh checkout and upgrade an existing installation without losing their bookings.
+
+6. Make organizer analytics answer business questions
+
+Provide date-range and event filters, comparison with the previous equal-length period, and drill-down from every major metric. Show gross ticket value, discounts, collected payments, refunds, net collections, tickets sold, sell-through, average paid order value, coupon usage, check-in rate, and booking lead time. Define the numerator, denominator, reporting date, and treatment of cancellations wherever those choices affect the result.
+
+Let an organizer investigate why a number changed. For example, clicking a fall in net collections should reveal which events contributed, whether refunds increased, and which transactions make up the total. Give charts accessible table equivalents and export the filtered rows to CSV. Handle empty periods and comparisons with a zero baseline explicitly. Test the calculations using a small hand-verifiable ledger alongside the larger demo dataset.
+
+7. Add maps that help attendees choose and reach a venue
+
+Add a synchronized event list and interactive venue map with price, category, date, neighborhood, and accessibility filters. Selecting a pin should highlight its event or venue card. A venue page should show its exact map position, address, nearby transit, entrance guidance, and a directions link. Provide a usable mobile list view and keyboard-accessible venue selection.
+
+Use a map library and tile source suitable for the project. Document attribution, network requirements, and applicable usage limits. Seed coordinates locally so the app can display venue information without a geocoding service. If tiles fail to load, preserve the event list, addresses, filters, and directions links. Request location only after the user chooses “Near me.”
+
+8. Add three features that connect these workflows
+
+Implement a waitlist for sold-out events with a persistent in-app notification when a cancellation makes tickets available. Make availability and remaining capacity clear when the attendee returns to book.
+
+Add calendar-file downloads for confirmed bookings with the correct event time, timezone, venue, and stable event identifier.
+
+Add an organizer event-duplication flow that copies reusable event details into a draft. Require a new date and capacity before publication. Bookings, payments, admissions, and historical sales stay attached to the original event.
+
+9. Verify and package the submission
+
+Use genuine red-green-refactor steps for consequential booking, payment, access-control, and analytics behavior. Run the existing suite and add focused API and browser coverage for the new journeys. Check mobile layouts, keyboard interaction, loading and empty states, and network or model failures. Run type checking, the production build, and a clean-install verification.
+
+Update the README with setup, demo accounts and roles, database migrations, local model instructions, payment test scenarios, architecture decisions, measured results, and known limitations. Include a five-minute reviewer walkthrough that follows one attendee from discovery to receipt and one organizer from a dashboard anomaly to the underlying transactions. Refresh screenshots and the required submission bundle. Preserve the genuine conversation history and label retrospective feature guides accurately.
+
+Make reasonable implementation decisions independently. Prioritize correctness, realistic data, and complete journeys over adding more screens. Finish with the commands actually run, results observed, and any feature that could not be verified.

@@ -35,7 +35,7 @@ Use JSON request bodies. The base path is `/api`. Authenticated endpoints accept
 ## Simulated payment sequence
 
 1. Request `POST /events/:id/quote` with the ticket quantity and optional coupon. Review the returned `due`, `coupon` and `expiresAt`.
-2. Submit `POST /events/:id/book` with `{"tickets":2,"quoteId":"<returned ID>","instrument":"test_upi"}` and a buyer-generated `Idempotency-Key`. Allowed test instruments are `test_card`, `test_upi`, `test_wallet` and `test_decline`. The last instrument returns 402 on a positive charge. A fully discounted order receives a zero-value receipt with the instrument `free`.
+2. Submit `POST /events/:id/book` with `{"tickets":2,"quoteId":"<returned ID>","instrument":"test_upi"}` and a buyer-generated `Idempotency-Key`. Supported instruments are `test_card`, `test_upi`, `test_bank`, `test_wallet`, `test_decline`, `test_timeout` and `test_cancel`. Positive simulated charges return 402 for a decline, 408 for a timeout and 409 for cancelled authorization. These outcomes leave stock and coupon usage available. A fully discounted order receives a zero-value receipt with the instrument `free`.
 3. A successful response includes `payment.reference`, `payment.amount`, `payment.discount`, `payment.coupon`, `payment.instrument` and `payment.status`. The booking's `totalPrice` remains unit price multiplied by ticket quantity. Direct reservations have `payment:null`.
 4. Retry an uncertain response with the same booking parameters and key, or read `GET /bookings/checkout/:key`. One quote can fund only one booking. Cancellation marks its payment refunded and releases the tickets. No third-party service is contacted.
 
@@ -63,6 +63,7 @@ Codes are trimmed and uppercased. They support letters, digits, hyphens and unde
 | `name`, `venue` | Literal substring in the specified field |
 | `category` | Case-insensitive category equality |
 | `dateFrom`, `dateTo` | Inclusive bounds. Accept ISO instants or YYYY-MM-DD. Date-only boundaries cover full UTC days. The UI sends IST day boundaries as offset timestamps. |
+| `neighborhood`, `stepFree` | Exact neighborhood (case insensitive) and `stepFree=1` for venues with a wheelchair-accessible entrance. |
 | `minPrice`, `maxPrice` | Inclusive rupee bounds, up to two decimal places |
 
 For example, `GET /api/events/search?name=jazz&venue=windmills&category=music&minPrice=0&maxPrice=750` combines all four conditions. The start instant must also be strictly later than the server clock.
@@ -97,3 +98,40 @@ Errors use `{"error":{"code":"…","message":"…"}}`. Validation errors also in
 | 409 | Duplicate code or email, sold out, started event, repeated cancellation, stale edit, changed quote, conflicting retry key or active reservations during deletion |
 | 413 | JSON body larger than 16 KB |
 | 429 | Too many authentication attempts from the same IP |
+
+## Account, venue and ticket extensions
+
+| Route | Request and result |
+| --- | --- |
+| GET, PUT /me/profile | Own display name, account email and verification status, optional phone, language, neighborhood, updates, category interests and budget. PUT accepts editable fields and returns 204. |
+| POST /me/password | `{current,password}` changes the signed-in account’s password. |
+| POST /me/verify | In local demo mode, queue a single-use verification link. |
+| POST /account/recover | Submit `{email}`. Returns the same 204 for known and unknown accounts. Local demo only. |
+| GET /account/mailbox | Local demo messages with purpose, recipient, expiry and single-use token. |
+| POST /account/consume | Submit `{token}` for verification or `{token,password}` for a reset. Consumed or expired links return 410. |
+| GET /events/:id/guide | Event, public organization and venue guidance, plus own waitlist status. |
+| POST /events/:id/waitlist | Join an upcoming sold-out show. Repeated joins create one membership. |
+| GET /me/notifications | Persistent availability alerts with current seats, scheduled start and archive status. |
+| GET /bookings/:id/calendar | The buyer’s confirmed booking as a downloadable iCalendar file. Foreign or cancelled reservations return 404. |
+| POST /assistant | `{question,tool?}` returns a summary and linked evidence. The optional intent is one of catalog, venue, wallet, report or clarify. The caller’s session always determines the scope. |
+| GET /model/weights | Signed-in, same-origin access to explicitly installed local weights. Returns 404 until setup. |
+
+## Organization workspaces
+
+Use the `/workspace` prefix below. Attendees receive 403. Staff can list assigned events and guests and check them in. Owners manage their organization. Requests for an inaccessible event, venue, draft, or promotion return 404. Platform admins retain the original `/admin` routes and global access.
+
+| Method and relative route | Behavior |
+| --- | --- |
+| GET /events | Unarchived inventory scoped to the organization or staff assignment. |
+| POST /events, PUT or DELETE /events/:id, POST /events/:id/add-seats | Owner CRUD with the assessment validation, version checks, and cancellation rules. |
+| GET /guests, POST /guests/:id/check-in | Optional `eventId` and `q` for search. Admit a confirmed party once. |
+| GET, PUT /venues | Venue guide, neighborhood, lat/lng, transit, entrance and step-free status. |
+| GET, POST /promotions, PATCH /promotions/:code | Create a scoped offer or set its active status. Owners supply an event ID. |
+| GET, PUT /organization | Read organization, team and assignments. Save public `name`, `description` and `contact`. |
+| POST /team, DELETE /team/:id | Assign a registered staff member with `{email,events:[eventId]}`, replace their assignments, or remove staff access. |
+| POST /events/:id/duplicate, GET /drafts | Create and list independent event drafts. |
+| POST /drafts/:id/publish | `{startsAt,capacity}` validates and publishes a new performance. |
+| GET /audit | Scoped recent organizer actions, targets and UTC timestamps. |
+| GET /report | Optional inclusive Bengaluru dates `from`, `to` and `eventId`. Returns current and previous metrics, both ledgers, event cohorts and legacy refunds missing a posting date. Monetary values in this response are integer paise. |
+
+To inspect isolation directly, sign in with `POST /api/auth/login` as each demo owner. Send each returned token as a Bearer credential to `GET /api/workspace/events`. Pass an event ID from the other owner to `GET /api/workspace/report?eventId=…` to see the scoped 404. An attendee or staff token sent to the report route receives 403.

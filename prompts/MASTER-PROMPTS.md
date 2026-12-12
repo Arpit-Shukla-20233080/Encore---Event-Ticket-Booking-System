@@ -1,6 +1,6 @@
 # Encore development guide
 
-This is a retrospective companion to the saved Codex conversation. The requester sent two project requests. The 18 master prompts below were written after implementation to make the features easier to review. Each answer describes the delivered behavior and points to its evidence.
+This is a retrospective companion to the saved Codex conversation. That session contained two project requests. The 18 master prompts below were written after implementation to make the features easier to review. Each answer describes the delivered behavior and points to its evidence.
 
 ## Original project requests
 
