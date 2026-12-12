@@ -3,7 +3,8 @@ import helmet from 'helmet'
 import { randomUUID } from 'node:crypto'
 import type { DatabaseSync } from 'node:sqlite'
 import { z } from 'zod'
-import { authRouter } from './auth.ts'
+import { authGuard, authRouter } from './auth.ts'
+import { eventRouter } from './events.ts'
 import { HttpError } from './errors.ts'
 
 export function createApp(db: DatabaseSync, options: {clock?: () => number} = {}) {
@@ -20,6 +21,7 @@ export function createApp(db: DatabaseSync, options: {clock?: () => number} = {}
   app.use(express.json({limit:'16kb'}))
   app.get('/api/health',(_req,res) => {db.prepare('SELECT 1').get(); res.json({status:'ok'})})
   app.use('/api/auth',authRouter(db,clock))
+  app.use('/api/events',authGuard(db,clock),eventRouter(db,clock))
   app.use('/api', () => { throw new HttpError(404,'NOT_FOUND','This API route does not exist.') })
   const errors: ErrorRequestHandler = (err,_req,res,_next) => {
     if (err instanceof z.ZodError) {

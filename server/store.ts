@@ -25,6 +25,13 @@ export function openStore(filename: string) {
       expiresAt INTEGER NOT NULL
     ) STRICT;
     CREATE INDEX IF NOT EXISTS sessions_expiry ON sessions(expiresAt);
+    CREATE TABLE IF NOT EXISTS events (
+      id TEXT PRIMARY KEY, code TEXT UNIQUE NOT NULL, name TEXT NOT NULL, venue TEXT NOT NULL,
+      category TEXT NOT NULL, startsAt TEXT NOT NULL, priceCents INTEGER NOT NULL CHECK(priceCents>=0),
+      seatsAvailable INTEGER NOT NULL CHECK(seatsAvailable>=0), version INTEGER NOT NULL DEFAULT 1,
+      archived INTEGER NOT NULL DEFAULT 0 CHECK(archived IN (0,1))
+    ) STRICT;
+    CREATE INDEX IF NOT EXISTS upcoming_events ON events(startsAt,code) WHERE archived=0;
   `)
   return db
 }
