@@ -6,8 +6,10 @@ import { z } from 'zod'
 import { count, money, eventView, findEvent, type EventRow } from './catalog.ts'
 import { HttpError } from './errors.ts'
 import { transaction } from './store.ts'
+import { instrument, validatePayment } from './commerce.ts'
 
 type JoinedBooking = EventRow & {
+  paymentJson: string | null
   bookingId: string
   userId: string
   tickets: number
@@ -17,8 +19,11 @@ type JoinedBooking = EventRow & {
   status: 'confirmed' | 'cancelled'
 }
 const joined = `SELECT e.*,b.id AS bookingId,b.userId,b.tickets,b.unitCents,b.totalCents,b.bookedAt,b.status
-  FROM bookings b JOIN events e ON b.eventId=e.id`
+  ,CASE WHEN p.bookingId IS NOT NULL THEN json_object('reference',p.reference,'instrument',p.instrument,
+    'amount',p.amountCents/100.0,'discount',q.discountCents/100.0,'coupon',q.coupon,'status',p.status) END AS paymentJson
+  FROM bookings b JOIN events e ON b.eventId=e.id LEFT JOIN payments p ON p.bookingId=b.id LEFT JOIN quotes q ON q.id=p.quoteId`
 function view({
+  paymentJson,
   bookingId,
   userId,
   tickets,
@@ -29,6 +34,7 @@ function view({
   ...event
 }: JoinedBooking): Booking {
   return {
+    payment: paymentJson ? JSON.parse(paymentJson) : null,
     id: bookingId,
     userId,
     event: eventView(event),
@@ -52,8 +58,22 @@ function beforeStart(startsAt: string, now: number) {
 export function bookingRouter(db: DatabaseSync, clock: () => number) {
   const router = Router()
   router.post('/events/:id/book', (req, res) => {
-    const { tickets, expectedUnitPrice } = z
-      .object({ tickets: count, expectedUnitPrice: money.optional() })
+    const {
+      tickets,
+      expectedUnitPrice,
+      quoteId,
+      instrument: method,
+    } = z
+      .object({
+        tickets: count,
+        expectedUnitPrice: money.optional(),
+        quoteId: z.uuid().optional(),
+        instrument: instrument.optional(),
+      })
+      .refine(
+        (v) => Boolean(v.quoteId) === Boolean(v.instrument),
+        'A payment requires a quote and a test instrument.',
+      )
       .parse(req.body)
     const key = z.string().min(1).max(128).optional().parse(req.get('Idempotency-Key')) ?? null
     const userId: string = res.locals.user.id
@@ -61,10 +81,16 @@ export function bookingRouter(db: DatabaseSync, clock: () => number) {
     const result = transaction(db, () => {
       if (key) {
         const prior = db
-          .prepare('SELECT id,eventId,tickets FROM bookings WHERE userId=? AND retryKey=?')
+          .prepare(
+            'SELECT b.id,b.eventId,b.tickets,p.quoteId FROM bookings b LEFT JOIN payments p ON p.bookingId=b.id WHERE b.userId=? AND b.retryKey=?',
+          )
           .get(userId, key)
         if (prior) {
-          if (prior.tickets !== tickets || prior.eventId !== eventId)
+          if (
+            prior.tickets !== tickets ||
+            prior.eventId !== eventId ||
+            prior.quoteId !== (quoteId ?? null)
+          )
             throw new HttpError(
               409,
               'RETRY_KEY_REUSED',
@@ -85,6 +111,8 @@ export function bookingRouter(db: DatabaseSync, clock: () => number) {
           'PRICE_CHANGED',
           'The ticket price changed. Review the updated total and confirm again.',
         )
+      const charge =
+        quoteId && method ? validatePayment(db, quoteId, userId, event, tickets, method, now) : null
       const debit = db
         .prepare(
           `UPDATE events SET seatsAvailable=seatsAvailable-?,version=version+1
@@ -107,6 +135,10 @@ export function bookingRouter(db: DatabaseSync, clock: () => number) {
         new Date(now).toISOString(),
         key,
       )
+      if (charge && quoteId)
+        db.prepare(
+          "INSERT INTO payments(bookingId,quoteId,reference,instrument,amountCents,status) VALUES(?,?,?,?,?,'captured')",
+        ).run(id, quoteId, 'EP-' + randomUUID(), charge.method, charge.amount)
       return { status: 201, booking: view(findBooking(db, id)) }
     })
     res.status(result.status).json(result.booking)
@@ -133,6 +165,8 @@ export function bookingRouter(db: DatabaseSync, clock: () => number) {
       if (b.status === 'cancelled')
         throw new HttpError(409, 'ALREADY_CANCELLED', 'This booking was already cancelled.')
       beforeStart(b.startsAt, clock())
+      db.prepare("UPDATE payments SET status='refunded' WHERE bookingId=?").run(b.bookingId)
+      db.prepare('DELETE FROM admissions WHERE bookingId=?').run(b.bookingId)
       db.prepare("UPDATE bookings SET status='cancelled' WHERE id=?").run(b.bookingId)
       db.prepare(
         'UPDATE events SET seatsAvailable=seatsAvailable+?,version=version+1 WHERE id=?',

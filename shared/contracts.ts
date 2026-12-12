@@ -11,6 +11,7 @@ export type Show = {
   version: number
 }
 export type Booking = {
+  payment: Payment | null
   id: string
   userId: string
   event: Show
@@ -19,4 +20,63 @@ export type Booking = {
   totalPrice: number
   bookedAt: string
   status: 'confirmed' | 'cancelled'
+}
+
+export type Payment = {
+  reference: string
+  instrument: string
+  amount: number
+  discount: number
+  coupon: string | null
+  status: 'captured' | 'refunded'
+}
+export type Quote = {
+  id: string
+  tickets: number
+  subtotal: number
+  discount: number
+  due: number
+  coupon: string | null
+  expiresAt: string
+}
+export type Promotion = {
+  code: string
+  percent: number
+  minSpend: number
+  limit: number
+  used: number
+  active: boolean
+  eventId: string | null
+}
+export type Venue = {
+  name: string
+  address: string
+  arrival: string
+  accessibility: string
+  events: number
+}
+export type Preferences = { categories: string[]; maxPrice: number | null }
+export type Feed = {
+  preferences: Preferences
+  saved: string[]
+  recommended: { event: Show; reason: string }[]
+  trending: { event: Show; tickets: number }[]
+}
+export type Guest = {
+  id: string
+  name: string
+  email: string
+  eventName: string
+  eventId: string
+  tickets: number
+  status: 'confirmed' | 'cancelled'
+  admittedAt: string | null
+}
+export type Overview = {
+  confirmedTickets: number
+  bookedValue: number
+  admittedTickets: number
+  upcoming: number
+  days: { day: string; value: number }[]
+  performance: { id: string; name: string; sold: number; available: number; value: number }[]
 }

@@ -7,6 +7,9 @@ import { adminOnly, authGuard, authRouter } from './auth.ts'
 import { eventView, type EventRow } from './catalog.ts'
 import { eventRouter } from './events.ts'
 import { bookingRouter } from './bookings.ts'
+import { commerceRouter } from './commerce.ts'
+import { discoveryRouter } from './discovery.ts'
+import { studioRouter } from './studio.ts'
 import { HttpError } from './errors.ts'
 
 export function createApp(
@@ -50,6 +53,7 @@ export function createApp(
   })
   app.use('/api/events', eventRouter(db, clock))
   app.use('/api', bookingRouter(db, clock))
+  app.use('/api', commerceRouter(db, clock), discoveryRouter(db, clock), studioRouter(db, clock))
   app.use('/api', () => {
     throw new HttpError(404, 'NOT_FOUND', 'This API route does not exist.')
   })

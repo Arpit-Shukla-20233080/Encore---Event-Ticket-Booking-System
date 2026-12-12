@@ -42,6 +42,36 @@ export function openStore(filename: string) {
     ) STRICT;
     CREATE INDEX IF NOT EXISTS bookings_owner ON bookings(userId,bookedAt DESC);
     CREATE INDEX IF NOT EXISTS bookings_event ON bookings(eventId,status);
+    CREATE TABLE IF NOT EXISTS promotions (
+      code TEXT PRIMARY KEY, percent INTEGER NOT NULL CHECK(percent BETWEEN 1 AND 100),
+      minCents INTEGER NOT NULL CHECK(minCents>=0), maxUses INTEGER NOT NULL CHECK(maxUses>0),
+      eventId TEXT REFERENCES events(id), active INTEGER NOT NULL DEFAULT 1 CHECK(active IN (0,1))
+    ) STRICT;
+    CREATE TABLE IF NOT EXISTS quotes (
+      id TEXT PRIMARY KEY,userId TEXT NOT NULL REFERENCES users(id),eventId TEXT NOT NULL REFERENCES events(id),
+      tickets INTEGER NOT NULL,unitCents INTEGER NOT NULL,discountCents INTEGER NOT NULL,
+      coupon TEXT REFERENCES promotions(code),expiresAt INTEGER NOT NULL
+    ) STRICT;
+    CREATE TABLE IF NOT EXISTS payments (
+      bookingId TEXT PRIMARY KEY REFERENCES bookings(id),quoteId TEXT UNIQUE NOT NULL REFERENCES quotes(id),
+      reference TEXT UNIQUE NOT NULL,instrument TEXT NOT NULL,amountCents INTEGER NOT NULL CHECK(amountCents>=0),
+      status TEXT NOT NULL CHECK(status IN ('captured','refunded'))
+    ) STRICT;
+    CREATE INDEX IF NOT EXISTS quote_coupon ON quotes(coupon);
+    CREATE INDEX IF NOT EXISTS quote_expiry ON quotes(expiresAt);
+    CREATE TABLE IF NOT EXISTS preferences (
+      userId TEXT PRIMARY KEY REFERENCES users(id),categories TEXT NOT NULL,maxPrice REAL
+    ) STRICT;
+    CREATE TABLE IF NOT EXISTS saved_events (
+      userId TEXT NOT NULL REFERENCES users(id),eventId TEXT NOT NULL REFERENCES events(id),PRIMARY KEY(userId,eventId)
+    ) STRICT;
+    CREATE TABLE IF NOT EXISTS venues (
+      name TEXT PRIMARY KEY,address TEXT NOT NULL,arrival TEXT NOT NULL,accessibility TEXT NOT NULL
+    ) STRICT;
+    CREATE TABLE IF NOT EXISTS admissions (
+      bookingId TEXT PRIMARY KEY REFERENCES bookings(id),staffId TEXT NOT NULL REFERENCES users(id),admittedAt TEXT NOT NULL
+    ) STRICT;
+    CREATE INDEX IF NOT EXISTS bookings_activity ON bookings(bookedAt,eventId) WHERE status='confirmed';
   `)
   return db
 }

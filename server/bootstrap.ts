@@ -4,6 +4,7 @@ import { dirname, resolve } from 'node:path'
 import type { DatabaseSync } from 'node:sqlite'
 import { openStore, transaction } from './store.ts'
 import { hashPassword } from './auth.ts'
+import { seedStudio } from './demo-studio.ts'
 
 export function database() {
   const path = resolve(process.env.DATABASE_PATH || 'data/encore.sqlite')
@@ -24,7 +25,7 @@ export async function seedDemo(db: DatabaseSync) {
   if (process.env.NODE_ENV === 'production')
     throw Error('Demo credentials are available only in local mode.')
   // The marker makes restarting safe even if an organizer deleted a seeded show.
-  if (db.prepare('SELECT 1 FROM settings WHERE key=?').get('demoSeeded')) return
+  if (db.prepare('SELECT 1 FROM settings WHERE key=?').get('demoSeeded')) return seedStudio(db)
   const hash = await hashPassword('EncoreLocal2026!')
   transaction(db, () => {
     if (db.prepare('SELECT 1 FROM settings WHERE key=?').get('demoSeeded')) return
@@ -44,6 +45,7 @@ export async function seedDemo(db: DatabaseSync) {
     }
     db.prepare('INSERT INTO settings VALUES(?,?)').run('demoSeeded', '1')
   })
+  await seedStudio(db)
 }
 
 export async function provisionAdmin(db: DatabaseSync, email: string, password: string) {
