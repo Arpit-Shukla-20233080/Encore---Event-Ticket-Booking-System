@@ -8,7 +8,7 @@ import { eventRouter } from './events.ts'
 import { bookingRouter } from './bookings.ts'
 import { HttpError } from './errors.ts'
 
-export function createApp(db: DatabaseSync, options: {clock?: () => number} = {}) {
+export function createApp(db: DatabaseSync, options: {clock?: () => number, demo?:boolean} = {}) {
   const clock = options.clock ?? Date.now
   const app = express()
   app.disable('x-powered-by')
@@ -21,6 +21,7 @@ export function createApp(db: DatabaseSync, options: {clock?: () => number} = {}
   })
   app.use(express.json({limit:'16kb'}))
   app.get('/api/health',(_req,res) => {db.prepare('SELECT 1').get(); res.json({status:'ok'})})
+  app.get('/api/config',(_req,res)=>res.json({demo:options.demo===true}))
   app.use('/api/auth',authRouter(db,clock))
   app.use('/api',authGuard(db,clock))
   app.use('/api/events',eventRouter(db,clock))
