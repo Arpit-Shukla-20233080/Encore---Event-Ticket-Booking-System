@@ -3,7 +3,8 @@ import helmet from 'helmet'
 import { randomUUID } from 'node:crypto'
 import type { DatabaseSync } from 'node:sqlite'
 import { z } from 'zod'
-import { authGuard, authRouter } from './auth.ts'
+import { adminOnly, authGuard, authRouter } from './auth.ts'
+import { eventView, type EventRow } from './catalog.ts'
 import { eventRouter } from './events.ts'
 import { bookingRouter } from './bookings.ts'
 import { HttpError } from './errors.ts'
@@ -24,6 +25,10 @@ export function createApp(db: DatabaseSync, options: {clock?: () => number, demo
   app.get('/api/config',(_req,res)=>res.json({demo:options.demo===true}))
   app.use('/api/auth',authRouter(db,clock))
   app.use('/api',authGuard(db,clock))
+  app.get('/api/admin/events',adminOnly,(_req,res)=>{
+    const rows=db.prepare('SELECT * FROM events WHERE archived=0 ORDER BY startsAt,code').all() as EventRow[]
+    res.json(rows.map(eventView))
+  })
   app.use('/api/events',eventRouter(db,clock))
   app.use('/api',bookingRouter(db,clock))
   app.use('/api', () => { throw new HttpError(404,'NOT_FOUND','This API route does not exist.') })
