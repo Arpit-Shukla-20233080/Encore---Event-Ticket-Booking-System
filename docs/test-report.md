@@ -1,8 +1,8 @@
 # Verification report
 
-**33 API and persistence tests passed. 15 browser tests passed.**
+**33 API and persistence tests passed. 18 browser tests passed.**
 
-Recorded 2026-12-12T11:20:29.403Z at source revision `b9a1239`. The production build and TypeScript check completed before these suites.
+Recorded 2026-12-12T11:42:27.435Z at source revision `5f4e51b`. The production build and TypeScript check completed before these suites.
 
 | Environment | Value |
 | --- | --- |
@@ -18,7 +18,7 @@ Coverage measures the server modules loaded by the Node test suite. Browser cove
 | --- | ---: | ---: | ---: |
 | accounts.ts | 100.00% | 83.87% | 100.00% |
 | app.ts | 92.98% | 82.61% | 90.00% |
-| assistant.ts | 94.21% | 86.47% | 80.00% |
+| assistant.ts | 94.24% | 86.67% | 80.00% |
 | auth.ts | 100.00% | 100.00% | 100.00% |
 | bookings.ts | 100.00% | 100.00% | 100.00% |
 | bootstrap.ts | 95.06% | 92.31% | 75.00% |
@@ -39,7 +39,7 @@ Coverage measures the server modules loaded by the Node test suite. Browser cove
 | studio.ts | 100.00% | 95.65% | 100.00% |
 | tickets.ts | 34.38% | 83.33% | 44.44% |
 | workspace.ts | 98.14% | 60.00% | 96.67% |
-| all files | 96.11% | 88.62% | 92.79% |
+| all files | 96.12% | 88.66% | 92.79% |
 
 ## API and persistence
 
@@ -98,6 +98,9 @@ Coverage measures the server modules loaded by the Node test suite. Browser cove
 | Pass | mobile organizer navigation and payment fit a 390px viewport |
 | Pass | organizer navigates studio, admits a guest, exports the list, publishes a guide and pauses an offer |
 | Pass | a cancellation notifies the waitlist; a returning attendee retries net banking, downloads the calendar and reads the receipt |
+| Pass | organizer sign-in preserves a report link and other tabs follow account changes |
+| Pass | the owner stays in Studio across navigation, refresh and account settings, and can explicitly open personal tickets |
+| Pass | door staff and attendees see their own workspace and explicit feedback for unavailable organizer links |
 
 The accessibility case runs axe WCAG 2.0 and 2.1 A/AA rules on sign-in, discovery, ticket selection, payment and the organizer overview. It also opens checkout by keyboard and checks that Escape returns focus to its trigger. Automated checks cover a subset of accessibility requirements.
 
