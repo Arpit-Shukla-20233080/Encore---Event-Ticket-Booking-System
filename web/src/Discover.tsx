@@ -32,7 +32,7 @@ function Feature({show,now,book}:{show:Show,now:number,book:(s:Show)=>void}) {
   return <section className={'hero '+(show.code==='GLOW-04'?'hero-photo':'hero-generic')} aria-label="Featured event">
     {show.code!=='GLOW-04'&&<div className="hero-poster"><Poster show={show}/></div>}
     <div className="hero-copy"><span className="feature-label"><i/>FEATURED EVENT</span>
-      <h1>{show.code==='GLOW-04'?<>Afterglow<br/>Sessions<span>.</span></>:show.name}</h1>
+      <h1>{show.name==='Afterglow Sessions'?<>Afterglow<br/>Sessions<span>.</span></>:show.name}</h1>
       <div className="hero-meta"><span><CalendarDays/>{dateLabel(show.startsAt)}</span><b>·</b><span><MapPin/>{show.venue}</span></div>
       <button className="btn hero-cta" disabled={!!blocked} onClick={()=>book(show)}>{blocked||'Get tickets'}<ArrowUpRight size={16}/></button>
     </div><div className="hero-stub" aria-hidden="true"><Ticket size={24}/><span>{show.code}</span><div className="barcode light"/></div>

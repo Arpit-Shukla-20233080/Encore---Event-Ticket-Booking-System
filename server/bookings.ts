@@ -59,6 +59,11 @@ export function bookingRouter(db:DatabaseSync,clock:()=>number) {
     const rows=db.prepare(joined+' WHERE b.userId=? ORDER BY b.bookedAt DESC,b.rowid DESC').all(res.locals.user.id)
     res.json((rows as JoinedBooking[]).map(view))
   })
+  router.get('/bookings/checkout/:key',(req,res)=>{
+    const row=db.prepare(joined+' WHERE b.userId=? AND b.retryKey=?').get(res.locals.user.id,req.params.key) as JoinedBooking|undefined
+    if(!row) throw new HttpError(404,'RECEIPT_NOT_FOUND','No booking was found for this checkout.')
+    res.json(view(row))
+  })
   router.post('/bookings/:id/cancel',(req,res)=>{
     const result=transaction(db,()=>{
       const b=findBooking(db,req.params.id)

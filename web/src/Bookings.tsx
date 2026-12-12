@@ -1,11 +1,12 @@
 import {useRef,useState} from 'react'
 import {ArrowRight,ArrowUpRight,Check,Minus,Plus,Ticket} from 'lucide-react'
-import {currency,dateLabel,timeLabel,message,send,type Show,type Booking,unavailable} from './api'
+import {api,ApiError,currency,dateLabel,timeLabel,message,send,type Show,type Booking,unavailable} from './api'
 import {Modal,Empty,ErrorNote,Retry,useRemote} from './ui'
 
 export function Checkout({event,now,refresh,close,viewBookings}:{event:Show,now:number,refresh:()=>void,close:()=>void,viewBookings:()=>void}) {
   const [quantity,setQuantity]=useState('1'),[booking,setBooking]=useState<Booking|null>(null)
   const [error,setError]=useState(''),[busy,setBusy]=useState(false)
+  const [uncertain,setUncertain]=useState(false)
   const key=useRef(crypto.randomUUID())
   const pending=useRef(false)
   const n=Number(quantity)
@@ -18,12 +19,26 @@ export function Checkout({event,now,refresh,close,viewBookings}:{event:Show,now:
     try{
       const b=await send<Booking>('/events/'+event.id+'/book',{tickets:n,expectedUnitPrice:event.ticketPrice},'POST',{'Idempotency-Key':key.current})
       setBooking(b);refresh()
-    }catch(e){setError(message(e));refresh()}
+    }catch(e){
+      if(!(e instanceof ApiError)||e.status>=500){setUncertain(true);setError('The confirmation did not arrive. Check whether your tickets were reserved.')}
+      else setError(message(e))
+      refresh()
+    }
     finally{pending.current=false;setBusy(false)}
   }
-  return <Modal title={booking?'You’re on the list.':'Book tickets'} onClose={close} busy={busy}>
-    {booking?<div className="success-content"><span className="success-mark"><Check/></span><h3>{event.name}</h3><p>{booking.tickets} {booking.tickets===1?'ticket':'tickets'} confirmed · {currency(booking.totalPrice)}</p>
+  async function recover(){
+    setBusy(true)
+    try{setBooking(await api<Booking>('/bookings/checkout/'+key.current));refresh()}
+    catch(e){
+      if(e instanceof ApiError&&e.status===404){
+        setUncertain(false);setError('No receipt found. Review your quantity and confirm again.');refresh()
+      }else setError(message(e))
+    }finally{setBusy(false)}
+  }
+  return <Modal title={booking?(booking.status==='confirmed'?'You’re on the list.':'Booking located'):uncertain?'Check your booking':'Book tickets'} onClose={close} busy={busy}>
+    {booking?<div className="success-content"><span className="success-mark"><Check/></span><h3>{booking.event.name}</h3><p>{booking.tickets} {booking.tickets===1?'ticket':'tickets'} {booking.status} · {currency(booking.totalPrice)}</p>
     <p className="reference">Booking {booking.id.slice(0,8).toUpperCase()}</p><button className="btn primary w-full" onClick={viewBookings}>View my bookings<ArrowRight size={16}/></button></div>:
+    uncertain?<div><ErrorNote>{error}</ErrorNote><button className="btn primary w-full" disabled={busy} onClick={recover}>Check booking status</button></div>:
     <form className="checkout" onSubmit={e=>{e.preventDefault();void confirm()}}>
       <div className="mini-ticket"><Ticket size={21}/><div><strong>{event.name}</strong><p>{event.venue}</p><small>{dateLabel(event.startsAt)} · {timeLabel(event.startsAt)} IST</small></div></div>
       <div className="quantity-line"><div><label htmlFor="tickets">Quantity</label><small>{event.seatsAvailable} tickets available</small></div>
