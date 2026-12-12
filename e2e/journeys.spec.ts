@@ -97,3 +97,26 @@ test('mobile layout fits the screen and an empty search can be cleared',async({p
   await page.getByRole('button',{name:'Clear filters'}).first().click()
   await expect(page.locator('article.event-card')).toHaveCount(6)
 })
+
+test('a lost checkout response can be recovered after all available seats were sold',async({page})=>{
+  await demo(page,'organizer')
+  const response=await page.request.post('/api/events',{data:{
+    code:'RECOVER-01',name:'One-seat recital',category:'Music',venue:'Studio 7',startsAt:'2099-05-01T12:00:00Z',
+    seatsAvailable:1,ticketPrice:99
+  }})
+  expect(response.status()).toBe(201)
+  const event=await response.json()
+  await page.reload()
+  const card=page.locator('article.event-card').filter({hasText:event.name})
+  await card.getByRole('button',{name:'Book tickets'}).click()
+  await page.route('**/api/events/'+event.id+'/book',async route=>{
+    const committed=await route.fetch()
+    expect(committed.status()).toBe(201)
+    await route.abort('failed')
+  },{times:1})
+  await page.getByRole('button',{name:'Confirm booking'}).click()
+  await page.getByRole('button',{name:'Check booking status'}).click()
+  await expect(page.getByRole('heading',{name:'You’re on the list.'})).toBeVisible()
+  const mine=await (await page.request.get('/api/bookings/me')).json()
+  expect(mine.filter((b:{event:{id:string}})=>b.event.id===event.id)).toHaveLength(1)
+})
