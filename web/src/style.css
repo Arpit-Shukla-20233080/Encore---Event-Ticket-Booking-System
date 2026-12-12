@@ -384,14 +384,14 @@ label > .password {
   width: 100%;
   max-width: 385px;
 }
-.auth-form h2,
+.auth-form :is(h1, h2),
 .page-title h1,
 .catalog-heading h2 {
   font-weight: 700;
   letter-spacing: -2.1px;
   line-height: 1.05;
 }
-.auth-form h2 {
+.auth-form :is(h1, h2) {
   font-size: clamp(32px, 3.3vw, 49px);
   margin: 14px 0 10px;
 }
@@ -1468,7 +1468,7 @@ td small {
   .auth-form {
     max-width: none;
   }
-  .auth-form h2 {
+  .auth-form :is(h1, h2) {
     margin: 8px 0;
   }
   .auth-form form {
