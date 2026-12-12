@@ -13,6 +13,7 @@ import { commerceRouter } from './commerce.ts'
 import { discoveryRouter } from './discovery.ts'
 import { studioRouter } from './studio.ts'
 import { assistantRouter } from './assistant.ts'
+import { availableModel } from './ollama.ts'
 import { accounts } from './accounts.ts'
 import { workspaceRouter } from './workspace.ts'
 import { ticketRouter } from './tickets.ts'
@@ -54,9 +55,10 @@ export function createApp(
     res.json({ status: 'ok' })
   })
   const weights = resolve(process.env.ENCORE_MODEL || '.cache/SmolLM2-360M-Instruct-Q4_K_M.gguf')
-  app.get('/api/config', (_req, res) =>
-    res.json({ demo: options.demo === true, model: existsSync(weights) }),
-  )
+  app.get('/api/config', async (_req, res) => {
+    const ollama = await availableModel()
+    res.json({ demo: options.demo === true, model: Boolean(ollama) || existsSync(weights), ollama })
+  })
   app.use('/api', accounts(db, clock, options.demo === true))
   app.use('/api/auth', authRouter(db, clock))
   app.use('/api', authGuard(db, clock))

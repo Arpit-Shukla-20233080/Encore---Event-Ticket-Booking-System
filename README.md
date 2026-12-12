@@ -92,6 +92,12 @@ Report boundaries use midnight in **Asia/Kolkata** (UTC+05:30), stored as half-o
 
 ## Local assistant
 
+Ask Encore prefers **Qwen2.5 3B Instruct** when the local Ollama service at `127.0.0.1:11434` lists `qwen2.5:3b`. Start Ollama and open Ask Encore. On a fresh machine, explicitly install the weights with `ollama pull qwen2.5:3b`. Encore uses the existing local copy on machines that already have it. This machine has the 3.1B-parameter Q4_K_M model, about 1.93 GB on disk. The upstream model card lists the Qwen Research license. [Model card](https://huggingface.co/Qwen/Qwen2.5-3B-Instruct)
+
+Qwen interprets the question into a read-only lookup, category, name or activity keywords, date window, price ceiling, accessibility requirement and sort order. Express validates the fields, applies the signed-in user's permissions and builds the answer from SQLite records. For example, ask **I'd love to catch a gig in Whitefield. What's the cheapest ticket if I've only got 800 rupees?** The result shows the actual ticket price and links to the event. The answer identifies the model that handled the question. **Use instant search and lookup** skips inference. [Ollama structured outputs](https://docs.ollama.com/capabilities/structured-outputs)
+
+### Optional browser model
+
 ```sh
 npm run model:setup
 npm run build
@@ -101,15 +107,15 @@ npm run evaluate -- --model
 
 The first command explicitly downloads and verifies **SmolLM2-360M-Instruct, Q4_K_M GGUF**, 270,590,880 bytes. SHA-256 is `2fa3f013dcdd7b99f9b237717fa0b12d75bbb89984cc1274be1471a465bac9c2`. The Apache-2.0 model fits the measured laptop. We selected it for short, bounded questions and evaluated the resulting answers against seeded records. The weights live under `.cache/` and are excluded from Git and the bundle. `ENCORE_MODEL` may point to the same verified file elsewhere. [Model card](https://huggingface.co/HuggingFaceTB/SmolLM2-360M-Instruct) · [Quantized weights](https://huggingface.co/bartowski/SmolLM2-360M-Instruct-GGUF)
 
-**Ask Encore** loads wllama 2.3.7, a WebAssembly build of llama.cpp, on the first model-assisted question. A dedicated browser worker uses one CPU thread, a 768-token context and batch size 64. It releases the model after 60 idle seconds. The native llama.cpp executable was blocked by Windows Application Control on the test machine. The browser worker ran the same GGUF weights locally. [Runtime](https://github.com/ngxson/wllama)
+When the Ollama model is unavailable at startup, **Ask Encore** can load these optional weights with wllama 2.3.7, a WebAssembly build of llama.cpp. A dedicated browser worker uses one CPU thread, a 768-token context and batch size 64. It releases the model after 60 idle seconds. [Runtime](https://github.com/ngxson/wllama)
 
-The model selects a lookup and a lead sentence from evidence. Express owns catalog filters, account scope, receipt amounts, availability and report arithmetic. Model output cannot introduce a query, identity, URL or unchecked price. Event descriptions are treated as untrusted content and are excluded from the model instruction path. The four read-only lookup areas are catalog, venue, own receipts and authorized organizer reporting. The UI labels the deterministic path **Search and lookup** when weights or inference are unavailable. **Use instant search and lookup** skips inference. This assistant supports bounded Encore lookups. It uses the latest three receipts and the latest seven reporting dates for sales explanations.
+The browser model selects a lookup and a lead sentence from evidence. Express owns catalog filters, account scope, receipt amounts, availability and report arithmetic. Event descriptions are excluded from the model instruction path. The four read-only lookup areas are catalog, venue, own receipts and authorized organizer reporting. The UI labels the deterministic path **Search and lookup** when weights or inference are unavailable. The assistant uses the latest three receipts and the latest seven reporting dates for sales explanations.
 
 Try **music events near me** to find available music and concerts in Bengaluru. Allow browser location to see the closest five by straight-line distance, or choose a neighborhood. You can browse the citywide results while the browser waits for location permission.
 
 The fixed evaluation includes accessible comedy this weekend, a discounted receipt, transit, a clarification, a missing event, another attendee’s receipts, an attendee requesting analytics, an owner investigating sales, a second account with no payments, and a misleading instruction in an event description. The first model run scored 9/10 when an ambiguous question triggered a catalog search. After correcting that route, **10/10 application answers and permission outcomes passed**. Eight returned local-model answers. The other two exercised denial paths. The lookup-only run also passed 10/10. These scores measure this fixture, including the server’s factual and permission checks. [Evaluation runner](scripts/evaluate.ts)
 
-| Measured on Windows x64, Intel Core i5-13420H, 16 GiB RAM, headless Chrome | Result |
+| Browser SmolLM2 measurements on Windows x64, Intel Core i5-13420H, 16 GiB RAM, headless Chrome | Result |
 | --- | --- |
 | First model-backed question | 27.97 s |
 | Model-backed answers across the fixture | 7.67–30.62 s |

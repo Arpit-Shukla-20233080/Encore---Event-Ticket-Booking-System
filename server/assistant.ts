@@ -5,9 +5,20 @@ import type { User } from '../shared/contracts.ts'
 import type { SearchLocation } from '../shared/assistant.ts'
 
 import { report, localDay } from './reports.ts'
+import { interpret, modelName, type SearchPlan } from './ollama.ts'
 
-type Evidence = { text: string; href: string }
-const nearbyPhrase = /\b(?:near\s+me|nearby|around\s+me|closest\s+to\s+me|near\s+my\s+location)\b/i
+type Evidence = { text: string; href: string; title?: string }
+const nearbyPhrase =
+  /\b(?:near\s+me|nearby|around\s+me|clos(?:e|est)\s+to\s+me|near\s+my\s+location)\b/i
+const showTime = new Intl.DateTimeFormat('en-IN', {
+  timeZone: 'Asia/Kolkata',
+  weekday: 'short',
+  day: 'numeric',
+  month: 'short',
+  year: 'numeric',
+  hour: 'numeric',
+  minute: '2-digit',
+})
 const money = (paise: number) =>
   '₹' + (paise / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 })
 const categories: Record<string, string> = {
@@ -21,6 +32,10 @@ const categories: Record<string, string> = {
   workshop: 'Workshop',
   sports: 'Sports',
   family: 'Family',
+  kids: 'Family',
+  children: 'Family',
+  'stand-up': 'Comedy',
+  standup: 'Comedy',
 }
 function intent(q: string) {
   if (/\b(sales|revenue|collections|analytics|refunds this week)\b/i.test(q)) return 'report'
@@ -54,6 +69,7 @@ function lookup(
   now: number,
   location?: SearchLocation,
   neighborhood?: string,
+  plan?: SearchPlan,
 ) {
   let summary = '',
     facts: Evidence[] = []
@@ -78,6 +94,20 @@ function lookup(
     summary = facts.length
       ? 'Your latest payment receipts.'
       : 'Your wallet has no payment receipts.'
+    if (plan && rows.length) {
+      const r = rows[0]
+      const total = money(Number(r.amountCents))
+      summary =
+        r.status === 'refunded'
+          ? 'Your latest receipt shows a refund of ' + total + ' for ' + r.name + '.'
+          : 'You paid ' +
+            total +
+            ' for ' +
+            r.name +
+            ' after saving ' +
+            money(Number(r.discountCents)) +
+            '.'
+    }
   } else if (tool === 'report') {
     const r = report(db, user, {}, now),
       a = r.current,
@@ -143,22 +173,46 @@ function lookup(
     summary = v
       ? 'Venue guide.'
       : 'Which venue do you mean? Include its name to look up the entrance and transit.'
+    if (plan && v)
+      summary = v.transit
+        ? 'For ' + v.name + ', the nearby transit stop is ' + v.transit + '.'
+        : String(v.name) + ' is at ' + v.address + '.'
   } else if (tool === 'catalog') {
     const nearby = nearbyPhrase.test(q)
-    const cat = Object.keys(categories).find((k) => q.toLowerCase().includes(k)),
-      wheel = /wheelchair|accessible|step.free/i.test(q)
+    const literalCategory = Object.keys(categories).find((k) => q.toLowerCase().includes(k))
+    const cat = literalCategory ?? (plan?.category === 'any' ? undefined : plan?.category)
+    const wheel = /wheelchair|accessible|step.free/i.test(q) || plan?.stepFree
     const max = q.match(
       /(under|below|less than|up to|at most)\s*(?:₹|rs\.?|inr)?\s*([\d,]+(?:\.\d{1,2})?)/i,
     )
     const budget = max
       ? Math.round(Number(max[2].replaceAll(',', '')) * 100) -
         (/up to|at most/i.test(max[1]) ? 0 : 1)
-      : null
+      : plan && plan.maxRupees >= 0
+        ? Math.round(plan.maxRupees * 100)
+        : null
     const date = localDay(now),
       mid = Date.parse(date + 'T00:00:00+05:30'),
       weekday = new Date(date + 'T12:00Z').getUTCDay()
-    const weekend = /weekend/i.test(q),
-      sat = mid + (weekday === 0 ? -1 : 6 - weekday) * 86400000
+    const day = 86400000
+    const period = /next weekend/i.test(q)
+      ? 'next_weekend'
+      : /weekend/i.test(q)
+        ? 'weekend'
+        : plan?.period
+    const weekend = period === 'weekend' || period === 'next_weekend'
+    const sat =
+      mid + ((weekday === 0 ? -1 : 6 - weekday) + (period === 'next_weekend' ? 7 : 0)) * day
+    const start = weekend ? sat : period === 'tomorrow' ? mid + day : now
+    const end = weekend
+      ? sat + 2 * day
+      : period === 'today'
+        ? mid + day
+        : period === 'tomorrow'
+          ? mid + 2 * day
+          : period === 'week'
+            ? mid + (7 - ((weekday + 6) % 7)) * day
+            : null
     const shows = db
       .prepare(
         `SELECT e.*,v.stepFree,v.neighborhood,v.lat,v.lng FROM events e LEFT JOIN venue_details v ON v.name=e.venue WHERE archived=0 AND seatsAvailable>0 AND startsAt>? AND (? IS NULL OR category=? COLLATE NOCASE OR (?='music' AND category='Concert' COLLATE NOCASE)) AND (? IS NULL OR priceCents<=?) AND (?=0 OR stepFree=1) AND startsAt>=? AND (?=0 OR startsAt<?) ORDER BY startsAt,code`,
@@ -170,17 +224,21 @@ function lookup(
         cat ?? null,
         budget,
         budget,
-        Number(wheel),
-        new Date(weekend ? sat : now).toISOString(),
-        Number(weekend),
-        new Date(sat + 2 * 86400000).toISOString(),
+        Number(Boolean(wheel)),
+        new Date(start).toISOString(),
+        Number(end !== null),
+        end === null ? null : new Date(end).toISOString(),
       )
     const venues = db.prepare('SELECT name,neighborhood FROM venue_details').all()
     const area = venues.find(
       (v) => v.neighborhood && q.toLowerCase().includes(String(v.neighborhood).toLowerCase()),
     )?.neighborhood
-    const exact = shows.filter((e) => q.toLowerCase().includes(String(e.name).toLowerCase()))
-    const terms = q
+    const exact = shows.filter(
+      (e) =>
+        (!area || area === e.neighborhood) &&
+        q.toLowerCase().includes(String(e.name).toLowerCase()),
+    )
+    const literalTerms = q
       .replace(nearbyPhrase, ' ')
       .replace(
         /\b(which|what|are|there|any|events?|shows?|find|me|happening|upcoming|this|weekend|under|below|less|than|at|most|up|to|wheelchair|accessible|step|free|in|bengaluru|the|some|please|for|can|you|a|an|with|i|see|list|is|tickets?|available|cost|price|rupees|rs|inr)\b/gi,
@@ -198,13 +256,28 @@ function lookup(
             .toLowerCase()
             .includes(w),
       )
+    const terms = plan
+      ? plan.keywords
+          .flatMap((k) => k.toLowerCase().trim().split(/\s+/))
+          .filter(
+            (w) =>
+              w &&
+              !/^(?:wheelchair|accessible|accessibility|step-free|events?|shows?|tickets?|gigs?|nearby|bengaluru|weekend|today|tomorrow)$/.test(
+                w,
+              ) &&
+              (w === 'jazz' || !(w in categories)),
+          )
+      : literalTerms
     const matched = exact.length
       ? exact
       : shows.filter(
           (e) =>
             (!area || e.neighborhood === area) &&
             terms.every((w) =>
-              (e.name + ' ' + e.venue + ' ' + e.category).toLowerCase().includes(w),
+              [e.name, e.venue, e.category, e.neighborhood, e.description]
+                .join(' ')
+                .toLowerCase()
+                .includes(w),
             ),
         )
     const neighborhoods = [
@@ -227,14 +300,20 @@ function lookup(
             : null,
       }))
     const byDistance = nearby && !!location
+    const cheapest =
+      plan?.order === 'cheapest' &&
+      /cheap|budget|afford|lowest|least|less expensive|low.cost|inexpensive|value|save/i.test(q)
     const results = byDistance
       ? ranked.filter((r) => r.km !== null).sort((a, b) => a.km! - b.km!)
-      : ranked
+      : cheapest
+        ? ranked.sort((a, b) => Number(a.event.priceCents) - Number(b.event.priceCents))
+        : ranked
     facts = results.slice(0, 5).map(({ event: e, km }) => ({
+      title: String(e.name),
       text:
         e.name +
         ' · ' +
-        localDay(Date.parse(String(e.startsAt))) +
+        showTime.format(new Date(String(e.startsAt))) +
         ' · ' +
         e.venue +
         ' · ' +
@@ -248,10 +327,45 @@ function lookup(
     summary = facts.length
       ? 'Available events matching your question.'
       : 'No available event matches those filters in the catalog.'
+    if (plan && !facts.length && budget !== null) {
+      const place = neighborhood || area
+      const cap = money(max ? Math.round(Number(max[2].replaceAll(',', '')) * 100) : budget)
+      const price =
+        max && /under|below|less than/i.test(max[1]) ? 'under ' + cap : 'at ' + cap + ' or less'
+      summary =
+        'No available event matches your filters' +
+        (place ? ' in ' + place : '') +
+        ' ' +
+        price +
+        '. Try a higher budget or a different neighborhood.'
+    }
+    if (plan && !nearby && results.length) {
+      const first = results[0].event
+      summary =
+        String(first.name) +
+        (cheapest ? ' has the lowest ticket price' : ' is the next match') +
+        ' at ' +
+        money(Number(first.priceCents)) +
+        ' per ticket.'
+    }
     if (nearby) {
       if (facts.length) {
-        if (byDistance) summary = 'Closest matching Bengaluru events, by straight-line distance.'
+        if (byDistance)
+          summary = plan
+            ? String(results[0].event.name) +
+              ' is the closest match, ' +
+              results[0].km!.toFixed(1) +
+              ' km away by straight-line distance.'
+            : 'Closest matching Bengaluru events, by straight-line distance.'
         else if (neighborhood) summary = 'Available events in ' + neighborhood + '.'
+        else if (plan)
+          summary =
+            String(results[0].event.name) +
+            ' is coming up at ' +
+            String(results[0].event.venue) +
+            '. Tickets are ' +
+            money(Number(results[0].event.priceCents)) +
+            ' each.'
         else
           summary =
             'Upcoming Bengaluru events. Use your location to sort by distance, or choose a neighborhood.'
@@ -271,6 +385,7 @@ export function assistantRouter(db: DatabaseSync, clock: () => number) {
       tool: requested,
       location,
       neighborhood,
+      inference,
     } = z
       .object({
         tool: z.enum(['catalog', 'wallet', 'venue', 'report', 'clarify']).optional(),
@@ -282,11 +397,11 @@ export function assistantRouter(db: DatabaseSync, clock: () => number) {
           })
           .optional(),
         neighborhood: z.string().trim().min(1).max(120).optional(),
+        inference: z.literal('ollama').optional(),
       })
       .parse(req.body)
     const u: User = res.locals.user
-    let tool = intent(q),
-      mode = 'Search and lookup'
+    let tool = intent(q)
     if (
       /another (user|account|attendee|org)|other (user|org|account)|someone else|[\w.+-]+@[\w.-]+|\b(private|password|phone number)\b/i.test(
         q,
@@ -304,8 +419,14 @@ export function assistantRouter(db: DatabaseSync, clock: () => number) {
     if (tool === 'clarify' && requested === 'venue' && /where|arrive/i.test(q)) tool = requested
     if (tool === 'clarify' && requested === 'wallet' && /my|mine/i.test(q)) tool = requested
     if (tool === 'clarify' && requested === 'report' && /turnover|income/i.test(q)) tool = requested
-    const result = lookup(db, u, tool, q, clock(), location, neighborhood)
-    res.json({ mode, ...result })
+    const plan = inference === 'ollama' ? await interpret(q) : undefined
+    if (plan && tool !== 'report' && tool !== 'wallet') tool = plan.tool
+    const result = lookup(db, u, tool, q, clock(), location, neighborhood, plan)
+    res.json({
+      mode: plan ? 'Local model' : 'Search and lookup',
+      model: plan ? modelName : undefined,
+      ...result,
+    })
   })
   return r
 }

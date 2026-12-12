@@ -1,6 +1,38 @@
 .narrow {
   max-width: 760px;
 }
+.answer-model {
+  font-size: 0.84rem;
+  color: var(--muted);
+}
+.assistant-results {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.assistant-results li {
+  border-top: 1px solid var(--line);
+}
+.assistant-results a {
+  display: block;
+  padding: 0.85rem 0;
+  overflow-wrap: anywhere;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.assistant-results a:has(strong) {
+  text-decoration: none;
+}
+.assistant-results strong {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.assistant-results span {
+  display: block;
+  margin-top: 0.2rem;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
 .subpage > h1,
 .studio-content h1 {
   font-family: var(--display);

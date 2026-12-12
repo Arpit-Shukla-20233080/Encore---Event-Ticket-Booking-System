@@ -236,14 +236,26 @@ function AnswerDetails({ answer }: { answer: AssistantAnswer }) {
   return (
     <section className="studio-panel" aria-live="polite">
       <small>{answer.mode}</small>
+      {answer.model && <span className="answer-model"> · {answer.model}</span>}
       <h2>{answer.summary}</h2>
-      {answer.facts.map((f) => (
-        <p key={f.href + f.text}>
-          <a className="text-link" href={f.href}>
-            {f.text}
-          </a>
-        </p>
-      ))}
+      {!!answer.facts.length && (
+        <ul className="assistant-results">
+          {answer.facts.map((f) => (
+            <li key={f.href + f.text}>
+              <a href={f.href}>
+                {f.title ? (
+                  <>
+                    <strong>{f.title}</strong>
+                    <span>{f.text.slice(f.title.length + 3)}</span>
+                  </>
+                ) : (
+                  f.text
+                )}
+              </a>
+            </li>
+          ))}
+        </ul>
+      )}
     </section>
   )
 }
@@ -279,6 +291,7 @@ function NearbyAnswers({ initial, question }: { initial: AssistantAnswer; questi
       const { latitude, longitude } = position.coords
       const result = await send<AssistantAnswer>('/assistant', {
         question,
+        inference: initial.model ? 'ollama' : undefined,
         location: { latitude, longitude },
       })
       if (id === revision.current) {
@@ -305,7 +318,11 @@ function NearbyAnswers({ initial, question }: { initial: AssistantAnswer; questi
     setAnswer(initial)
     if (!neighborhood) return
     try {
-      const result = await send<AssistantAnswer>('/assistant', { question, neighborhood })
+      const result = await send<AssistantAnswer>('/assistant', {
+        question,
+        neighborhood,
+        inference: initial.model ? 'ollama' : undefined,
+      })
       if (id === revision.current) setAnswer(result)
     } catch (e) {
       if (id === revision.current) {
@@ -337,7 +354,7 @@ function NearbyAnswers({ initial, question }: { initial: AssistantAnswer; questi
 }
 
 export function Help() {
-  const config = useRemote<{ model: boolean }>('/config', 0),
+  const config = useRemote<{ model: boolean; ollama?: string }>('/config', 0),
     [fast, setFast] = useState(false)
   const [question, set] = useState(''),
     [result, setResult] = useState<AssistantAnswer | null>(null),
@@ -352,9 +369,11 @@ export function Help() {
     setSubmitted(question)
     try {
       setResult(
-        config.data?.model && !fast
-          ? await (await import('./inference')).answer(question)
-          : await send('/assistant', { question }),
+        config.data?.ollama && !fast
+          ? await send('/assistant', { question, inference: 'ollama' })
+          : config.data?.model && !fast
+            ? await (await import('./inference')).answer(question)
+            : await send('/assistant', { question }),
       )
     } catch (e) {
       setError(message(e))
@@ -383,8 +402,12 @@ export function Help() {
             placeholder="Which wheelchair-accessible comedy events under ₹800 are happening this weekend?"
           />
         </label>
-        <button className="btn primary" disabled={busy}>
-          {busy ? 'Looking up your answer…' : 'Ask Encore'}
+        <button className="btn primary" disabled={busy || config.loading}>
+          {busy
+            ? config.data?.ollama && !fast
+              ? 'Searching with ' + config.data.ollama + '…'
+              : 'Looking up your answer…'
+            : 'Ask Encore'}
         </button>
       </form>
       {error && <ErrorNote>{error}</ErrorNote>}
