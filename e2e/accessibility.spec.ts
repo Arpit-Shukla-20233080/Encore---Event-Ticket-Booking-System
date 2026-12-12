@@ -18,7 +18,7 @@ test('sign-in, discovery, keyboard checkout, demo payment and organizer overview
   await enter.focus()
   await page.keyboard.press('Enter')
   await page.getByRole('link', { name: 'Discover', exact: true }).click()
-  await expect(page.locator('article.event-card')).toHaveCount(6)
+  await expect(page.locator('article.event-card')).toHaveCount(36)
   await audit()
   const opener = page.getByRole('button', { name: 'Get tickets' })
   await opener.focus()

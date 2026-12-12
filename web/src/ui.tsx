@@ -142,7 +142,18 @@ const artDesigns: Record<string, { type: string; lines: string[] }> = {
   'PRINT-06': { type: 'print', lines: ['PRINT', 'CLUB'] },
 }
 export function Poster({ show }: { show: Show }) {
-  const art = artDesigns[show.code] || { type: 'custom', lines: [show.name] }
+  const styles: Record<string, string> = {
+    Comedy: 'off',
+    Concert: 'jazz',
+    Workshop: 'print',
+    Sports: 'stride',
+    Family: 'form',
+    Theatre: 'custom',
+  }
+  const art = artDesigns[show.code] || {
+    type: styles[show.category] || 'custom',
+    lines: [show.name.split(' · ')[0]],
+  }
   if (show.code === 'GLOW-04')
     return (
       <div className="poster photo-poster" aria-hidden="true">

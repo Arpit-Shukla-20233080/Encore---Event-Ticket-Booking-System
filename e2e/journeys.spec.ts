@@ -8,7 +8,7 @@ async function picture(page: Page, name: string) {
     await page.screenshot({
       path: 'docs/screenshots/' + name + '.jpg',
       quality: 84,
-      fullPage: name !== 'checkout',
+      fullPage: false,
     })
   }
 }
@@ -46,15 +46,19 @@ test('registration, logout and password login survive a reload', async ({ page }
 
 test('discover, filter, book two tickets and return them through My bookings', async ({ page }) => {
   await demo(page)
-  await expect(page.locator('article.event-card')).toHaveCount(6)
+  await expect(page.locator('article.event-card')).toHaveCount(
+    (await (await page.request.get('/api/events')).json()).length,
+  )
   await picture(page, 'discover')
-  await expect(page.getByRole('button', { name: 'Sold out', exact: true })).toBeDisabled()
+  await expect(page.getByRole('button', { name: 'Sold out', exact: true }).first()).toBeDisabled()
   await page.getByRole('button', { name: 'Filters', exact: true }).click()
   await page.getByLabel('Maximum price').fill('600')
   await page.getByRole('button', { name: 'Apply filters' }).click()
-  await expect(page.locator('article.event-card')).toHaveCount(3)
+  await expect(page.locator('article.event-card')).toHaveCount(
+    (await (await page.request.get('/api/events/search?maxPrice=600')).json()).length,
+  )
   await page.getByRole('button', { name: 'Clear filters' }).click()
-  await page.getByRole('searchbox', { name: 'Search events' }).fill('Windmills')
+  await page.getByRole('searchbox', { name: 'Search events' }).fill('The Jazz Assembly')
   await expect(page.locator('article.event-card')).toHaveCount(1)
   const card = page.locator('article.event-card').filter({ hasText: 'The Jazz Assembly' })
   await card.getByRole('button', { name: 'Book tickets' }).click()
@@ -63,6 +67,7 @@ test('discover, filter, book two tickets and return them through My bookings', a
   await picture(page, 'checkout')
   await page.getByRole('button', { name: 'Continue to payment' }).click()
   await page.getByRole('button', { name: /Pay \u20b9/ }).click()
+  await page.getByRole('button', { name: 'Approve payment' }).click()
   await expect(page.getByRole('heading', { name: 'You’re on the list.' })).toBeVisible()
   await page.getByRole('button', { name: 'View my bookings' }).click()
   await expect(page.getByRole('heading', { name: 'My bookings' })).toBeVisible()
@@ -113,7 +118,9 @@ test('mobile layout fits the screen and an empty search can be cleared', async (
   await page.getByRole('searchbox', { name: 'Search events' }).fill('no such concert')
   await expect(page.getByRole('heading', { name: 'No events found' })).toBeVisible()
   await page.getByRole('button', { name: 'Clear filters' }).first().click()
-  await expect(page.locator('article.event-card')).toHaveCount(6)
+  await expect(page.locator('article.event-card')).toHaveCount(
+    (await (await page.request.get('/api/events')).json()).length,
+  )
 })
 
 test('a lost checkout response can be recovered after all available seats were sold', async ({
@@ -148,7 +155,9 @@ test('a lost checkout response can be recovered after all available seats were s
   )
   await page.getByRole('button', { name: 'Continue to payment' }).click()
   await page.getByRole('button', { name: /Pay \u20b9/ }).click()
-  await page.getByRole('button', { name: 'Check booking status' }).click()
+  await page.getByRole('button', { name: 'Approve payment' }).click()
+  await expect(page.getByRole('button', { name: 'Check booking status' })).toBeVisible()
+  await page.reload()
   await expect(page.getByRole('heading', { name: 'You’re on the list.' })).toBeVisible()
   const mine = await (await page.request.get('/api/bookings/me')).json()
   expect(mine.filter((b: { event: { id: string } }) => b.event.id === event.id)).toHaveLength(1)

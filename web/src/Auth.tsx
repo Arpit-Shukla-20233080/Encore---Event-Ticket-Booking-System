@@ -25,10 +25,10 @@ export default function Auth({
         data,
       )
       if (
-        result.user.role === 'admin' &&
+        (result.user.role === 'admin' || !!result.user.workspaceRole) &&
         (mode === 'admin' || !location.hash || location.hash === '#discover')
       )
-        location.hash = 'organizer'
+        location.hash = result.user.workspaceRole === 'staff' ? 'organizer/guests' : 'organizer'
       onAuth(result.user)
     } catch (e) {
       setError(message(e))
@@ -151,6 +151,11 @@ export default function Auth({
             </button>
           </p>
           {demo && (
+            <a className="text-link" href="#recover">
+              Recover account
+            </a>
+          )}
+          {demo && (
             <div className="demo-panel">
               <span className="overline">EXPLORE A LOCAL DEMO</span>
               <div>
@@ -169,6 +174,15 @@ export default function Auth({
                   Organizer <ArrowUpRight size={16} />
                 </button>
               </div>
+              <label className="demo-role">
+                Organization workspace{' '}
+                <select disabled={!!busy} value="" onChange={(e) => enter(e.target.value)}>
+                  <option value="">Select demo role</option>
+                  <option value="owner">District Stage · Owner</option>
+                  <option value="second">City Commons · Owner</option>
+                  <option value="staff">District Stage · Door staff</option>
+                </select>
+              </label>
             </div>
           )}
         </div>

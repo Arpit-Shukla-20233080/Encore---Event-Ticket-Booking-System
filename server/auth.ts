@@ -1,4 +1,4 @@
-import {identity} from './scope.ts'
+import { identity } from './scope.ts'
 import { createHash, randomBytes, randomUUID, scrypt, timingSafeEqual } from 'node:crypto'
 import { promisify } from 'node:util'
 import type { DatabaseSync } from 'node:sqlite'
@@ -51,7 +51,7 @@ export function authGuard(db: DatabaseSync, clock: () => number): RequestHandler
         )
         .get(session, clock())
     if (!user) throw new HttpError(401, 'UNAUTHENTICATED', 'Sign in to continue.')
-    res.locals.user = identity(db,user as User)
+    res.locals.user = identity(db, user as User)
     res.locals.session = session
     next()
   }
@@ -82,7 +82,7 @@ export function authRouter(db: DatabaseSync, clock: () => number) {
       user.id,
       clock() + lifetime,
     )
-    return { user:identity(db,user), token }
+    return { user: identity(db, user), token }
   }
   router.post('/register', throttle, async (req, res) => {
     const { name, email, password } = registration.parse(req.body)
@@ -110,7 +110,12 @@ export function authRouter(db: DatabaseSync, clock: () => number) {
       input.password,
       row?.passwordHash ?? '00000000000000000000000000000000.' + '0'.repeat(128),
     )
-    if (!ok || !row)
+    if (
+      !ok ||
+      !row ||
+      db.prepare('SELECT passwordHash FROM users WHERE id=?').get(row.id)?.passwordHash !==
+        row.passwordHash
+    )
       throw new HttpError(401, 'INVALID_CREDENTIALS', 'Email or password is incorrect.')
     const { passwordHash: _hash, ...user } = row
     const result = issue(user)

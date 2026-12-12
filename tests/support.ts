@@ -5,11 +5,11 @@ import type { TestContext } from 'node:test'
 import { createApp } from '../server/app.ts'
 import { openStore } from '../server/store.ts'
 
-export async function fixture(t: TestContext) {
+export async function fixture(t: TestContext, demo = false) {
   const directory = mkdtempSync(join(tmpdir(), 'encore-test-'))
   const db = openStore(join(directory, 'test.sqlite'))
   let now = Date.parse('2030-01-01T12:00:00Z')
-  const server = createApp(db, { clock: () => now }).listen(0, '127.0.0.1')
+  const server = createApp(db, { clock: () => now, demo }).listen(0, '127.0.0.1')
   await new Promise<void>((resolve) => server.once('listening', resolve))
   const address = server.address()
   if (!address || typeof address === 'string') throw Error('Expected a local TCP port')

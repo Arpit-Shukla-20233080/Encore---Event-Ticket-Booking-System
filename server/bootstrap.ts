@@ -1,10 +1,11 @@
+import { z } from 'zod'
 import { randomUUID } from 'node:crypto'
 import { mkdirSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import type { DatabaseSync } from 'node:sqlite'
 import { openStore, transaction } from './store.ts'
 import { hashPassword } from './auth.ts'
-import {seedSeason} from './season.ts'
+import { seedSeason } from './season.ts'
 import { seedStudio } from './demo-studio.ts'
 
 export function database() {
@@ -22,11 +23,19 @@ const lineup = [
   ['PRINT-06', 'Print Club Social', 'Museum of Art & Photography', 'Arts', 12, 15, 0, 0],
 ] as const
 
-export async function seedDemo(db: DatabaseSync, date=process.env.ENCORE_REFERENCE_DATE || new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Kolkata'})) {
+export async function seedDemo(
+  db: DatabaseSync,
+  date = process.env.ENCORE_REFERENCE_DATE ||
+    new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }),
+) {
   if (process.env.NODE_ENV === 'production')
     throw Error('Demo credentials are available only in local mode.')
+  z.iso.date().parse(date)
   // The marker makes restarting safe even if an organizer deleted a seeded show.
-  if (db.prepare('SELECT 1 FROM settings WHERE key=?').get('demoSeeded')) { await seedStudio(db,date); return seedSeason(db,date) }
+  if (db.prepare('SELECT 1 FROM settings WHERE key=?').get('demoSeeded')) {
+    await seedStudio(db, date)
+    return seedSeason(db, date)
+  }
   const hash = await hashPassword('EncoreLocal2026!')
   transaction(db, () => {
     if (db.prepare('SELECT 1 FROM settings WHERE key=?').get('demoSeeded')) return
@@ -42,12 +51,21 @@ export async function seedDemo(db: DatabaseSync, date=process.env.ENCORE_REFEREN
     for (const [code, name, venue, category, days, hour, price, seats] of lineup) {
       const date = new Date(today + 'T' + String(hour).padStart(2, '0') + ':00:00+05:30')
       date.setUTCDate(date.getUTCDate() + days)
-      insert.run('encore-'+code, code, name, venue, category, date.toISOString(), price * 100, seats)
+      insert.run(
+        'encore-' + code,
+        code,
+        name,
+        venue,
+        category,
+        date.toISOString(),
+        price * 100,
+        seats,
+      )
     }
     db.prepare('INSERT INTO settings VALUES(?,?)').run('demoSeeded', '1')
   })
-  await seedStudio(db,date)
-  await seedSeason(db,date)
+  await seedStudio(db, date)
+  await seedSeason(db, date)
 }
 
 export async function provisionAdmin(db: DatabaseSync, email: string, password: string) {

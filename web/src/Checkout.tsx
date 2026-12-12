@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   ArrowLeft,
   ArrowRight,
@@ -36,6 +36,8 @@ const instruments = [
     Icon: CreditCard,
   },
   { id: 'test_upi', name: 'UPI', detail: 'encore@demo · test account', Icon: Smartphone },
+  { id: 'test_bank', name: 'Net banking', detail: 'Encore Test Bank · demo account', Icon: Wallet },
+  { id: 'test_timeout', name: 'Timeout test', detail: 'Simulate a bank timeout', Icon: CreditCard },
   { id: 'test_wallet', name: 'Encore Wallet', detail: 'Demo wallet balance', Icon: Wallet },
   {
     id: 'test_decline',
@@ -44,28 +46,48 @@ const instruments = [
     Icon: CreditCard,
   },
 ]
+type Pending = { event: Show; quote: Quote; method: string; key: string }
+export function readPending(userId: string, eventId?: string): Pending | null {
+  try {
+    const p = JSON.parse(sessionStorage.getItem('encore-pending-' + userId) || 'null')
+    return p?.event?.id &&
+      p.quote?.id &&
+      typeof p.key === 'string' &&
+      (!eventId || p.event.id === eventId)
+      ? p
+      : null
+  } catch {
+    return null
+  }
+}
 export function Checkout({
   event,
+  userId,
   now,
   refresh,
   close,
   viewBookings,
 }: {
   event: Show
+  userId: string
   now: number
   refresh: () => void
   close: () => void
   viewBookings: () => void
 }) {
+  const storageKey = 'encore-pending-' + userId
+  const restored = useRef(readPending(userId, event.id))
   const [quantity, setQuantity] = useState('1'),
     [coupon, setCoupon] = useState(''),
-    [quote, setQuote] = useState<Quote | null>(null)
-  const [stage, setStage] = useState<'order' | 'payment' | 'unknown'>('order'),
-    [method, setMethod] = useState('test_card')
+    [quote, setQuote] = useState<Quote | null>(restored.current?.quote ?? null)
+  const [stage, setStage] = useState<'order' | 'payment' | 'approval' | 'unknown'>(
+      restored.current ? 'unknown' : 'order',
+    ),
+    [method, setMethod] = useState(restored.current?.method ?? 'test_card')
   const [booking, setBooking] = useState<Booking | null>(null),
     [busy, setBusy] = useState(false),
     [error, setError] = useState('')
-  const key = useRef(crypto.randomUUID()),
+  const key = useRef<string>(restored.current?.key ?? crypto.randomUUID()),
     pending = useRef(false)
   const offers = useRemote<Promotion[]>('/events/' + event.id + '/offers', 0)
   const n = Number(quantity),
@@ -101,20 +123,28 @@ export function Checkout({
       setBusy(false)
     }
   }
-  async function pay() {
+  useEffect(() => {
+    if (restored.current) void recover()
+  }, [])
+  async function pay(instrument = method) {
     if (!quote || expired || pending.current) return
     pending.current = true
     setBusy(true)
     setError('')
     try {
+      sessionStorage.setItem(
+        storageKey,
+        JSON.stringify({ event, quote, method: instrument, key: key.current }),
+      )
       setBooking(
         await send<Booking>(
           '/events/' + event.id + '/book',
-          { tickets: quote.tickets, quoteId: quote.id, instrument: method },
+          { tickets: quote.tickets, quoteId: quote.id, instrument },
           'POST',
           { 'Idempotency-Key': key.current },
         ),
       )
+      sessionStorage.removeItem(storageKey)
       refresh()
     } catch (e) {
       if (!(e instanceof ApiError) || e.status >= 500) {
@@ -122,7 +152,9 @@ export function Checkout({
         setError('The confirmation did not arrive. Check whether your tickets were reserved.')
       } else {
         setError(message(e))
-        if (e.status !== 402) {
+        sessionStorage.removeItem(storageKey)
+        setStage('payment')
+        if (![402, 408].includes(e.status) && instrument !== 'test_cancel') {
           setStage('order')
           setQuote(null)
         }
@@ -137,6 +169,7 @@ export function Checkout({
     setBusy(true)
     try {
       setBooking(await api<Booking>('/bookings/checkout/' + key.current))
+      sessionStorage.removeItem(storageKey)
       refresh()
     } catch (e) {
       if (e instanceof ApiError && e.status === 404) {
@@ -151,11 +184,13 @@ export function Checkout({
     ? booking.status === 'confirmed'
       ? 'You’re on the list.'
       : 'Booking located'
-    : stage === 'payment'
-      ? 'Encore Pay'
-      : stage === 'unknown'
-        ? 'Check your booking'
-        : 'Book tickets'
+    : stage === 'approval'
+      ? 'Local bank approval'
+      : stage === 'payment'
+        ? 'Encore Pay'
+        : stage === 'unknown'
+          ? 'Check your booking'
+          : 'Book tickets'
   return (
     <Modal title={title} onClose={close} busy={busy} wide={stage === 'payment' && !booking}>
       {booking ? (
@@ -182,6 +217,24 @@ export function Checkout({
             View my bookings <ArrowRight size={16} />
           </button>
         </div>
+      ) : stage === 'approval' && quote ? (
+        <div className="gateway">
+          <div className="merchant">
+            <div>
+              <small>ENCORE PAY · TEST MODE</small>
+              <h3>{event.name}</h3>
+              <p>{instruments.find((v) => v.id === method)?.name}</p>
+            </div>
+            <strong>{currency(quote.due)}</strong>
+          </div>
+          <p>Approve this test order with the selected demo instrument.</p>
+          <button className="btn primary w-full" disabled={busy} onClick={() => pay()}>
+            {busy ? 'Processing…' : 'Approve payment'}
+          </button>
+          <button className="text-link" disabled={busy} onClick={() => pay('test_cancel')}>
+            Cancel authorization
+          </button>
+        </div>
       ) : stage === 'unknown' ? (
         <div>
           <ErrorNote>{error}</ErrorNote>
@@ -194,7 +247,7 @@ export function Checkout({
           <div className="merchant">
             <div>
               <span className="merchant-label">
-                <LockKeyhole size={13} /> DEMO CHECKOUT
+                <LockKeyhole size={13} /> TEST MODE
               </span>
               <h3>{event.name}</h3>
               <small>
@@ -249,7 +302,11 @@ export function Checkout({
                     ? 'UPI authorization'
                     : method === 'test_wallet'
                       ? 'Wallet authorization'
-                      : 'Card authorization'}
+                      : method === 'test_bank'
+                        ? 'Net-banking authorization'
+                        : method === 'test_timeout'
+                          ? 'Timeout simulation'
+                          : 'Card authorization'}
                 </strong>
                 <p>
                   {method === 'test_decline'
@@ -258,7 +315,11 @@ export function Checkout({
                       ? 'The simulator approves the collect request for encore@demo.'
                       : method === 'test_wallet'
                         ? 'Your test wallet covers this order.'
-                        : 'The simulator authorizes the saved test card ending in 4242.'}
+                        : method === 'test_bank'
+                          ? 'Approve using the local test bank.'
+                          : method === 'test_timeout'
+                            ? 'Approval will time out. Select another instrument to retry.'
+                            : 'The simulator authorizes the saved test card ending in 4242.'}
                 </p>
               </div>
             </div>
@@ -268,7 +329,11 @@ export function Checkout({
           {expired && (
             <ErrorNote>This quote expired. Return to your order for a new total.</ErrorNote>
           )}
-          <button className="btn primary w-full" disabled={!!expired || busy} onClick={pay}>
+          <button
+            className="btn primary w-full"
+            disabled={!!expired || busy}
+            onClick={() => (quote.due ? setStage('approval') : pay())}
+          >
             <LockKeyhole size={15} />
             {busy
               ? 'Authorizing…'

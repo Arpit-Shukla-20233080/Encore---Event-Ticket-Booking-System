@@ -6,8 +6,8 @@ import { currency, message, send } from '../api'
 import { Empty, ErrorNote, Modal, Retry, useRemote } from '../ui'
 
 export default function Promotions({ revision, refresh }: Common) {
-  const result = useRemote<Promotion[]>('/admin/promotions', revision),
-    events = useRemote<Show[]>('/admin/events', revision)
+  const result = useRemote<Promotion[]>('/workspace/promotions', revision),
+    events = useRemote<Show[]>('/workspace/events', revision)
   const [creating, setCreating] = useState(false),
     [error, setError] = useState(''),
     [busy, setBusy] = useState(false)
@@ -17,7 +17,7 @@ export default function Promotions({ revision, refresh }: Common) {
     setBusy(true)
     setError('')
     try {
-      await send('/admin/promotions', {
+      await send('/workspace/promotions', {
         code: f.get('code'),
         percent: Number(f.get('percent')),
         minSpend: Number(f.get('minSpend')),
@@ -36,7 +36,7 @@ export default function Promotions({ revision, refresh }: Common) {
     setBusy(true)
     setError('')
     try {
-      await send('/admin/promotions/' + p.code, { active: !p.active }, 'PATCH')
+      await send('/workspace/promotions/' + p.code, { active: !p.active }, 'PATCH')
       refresh()
     } catch (err) {
       setError(message(err))

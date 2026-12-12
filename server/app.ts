@@ -1,3 +1,5 @@
+import { existsSync } from 'node:fs'
+import { resolve } from 'node:path'
 import express, { type ErrorRequestHandler } from 'express'
 import helmet from 'helmet'
 import { randomUUID } from 'node:crypto'
@@ -10,8 +12,10 @@ import { bookingRouter } from './bookings.ts'
 import { commerceRouter } from './commerce.ts'
 import { discoveryRouter } from './discovery.ts'
 import { studioRouter } from './studio.ts'
-import {workspaceRouter} from './workspace.ts'
-import {ticketRouter} from './tickets.ts'
+import { assistantRouter } from './assistant.ts'
+import { accounts } from './accounts.ts'
+import { workspaceRouter } from './workspace.ts'
+import { ticketRouter } from './tickets.ts'
 import { HttpError } from './errors.ts'
 
 export function createApp(
@@ -23,8 +27,13 @@ export function createApp(
   app.disable('x-powered-by')
   app.use(
     helmet({
+      referrerPolicy: { policy: 'strict-origin-when-cross-origin' },
       contentSecurityPolicy: {
         directives: {
+          'worker-src': ["'self'", 'blob:'],
+          'script-src': ["'self'", "'wasm-unsafe-eval'"],
+          'connect-src': ["'self'", 'blob:'],
+          'img-src': ["'self'", 'data:', 'https://tile.openstreetmap.org'],
           'upgrade-insecure-requests': process.env.NODE_ENV === 'production' ? [] : null,
         },
       },
@@ -44,7 +53,11 @@ export function createApp(
     db.prepare('SELECT 1').get()
     res.json({ status: 'ok' })
   })
-  app.get('/api/config', (_req, res) => res.json({ demo: options.demo === true }))
+  const weights = resolve(process.env.ENCORE_MODEL || '.cache/SmolLM2-360M-Instruct-Q4_K_M.gguf')
+  app.get('/api/config', (_req, res) =>
+    res.json({ demo: options.demo === true, model: existsSync(weights) }),
+  )
+  app.use('/api', accounts(db, clock, options.demo === true))
   app.use('/api/auth', authRouter(db, clock))
   app.use('/api', authGuard(db, clock))
   app.get('/api/admin/events', adminOnly, (_req, res) => {
@@ -53,8 +66,14 @@ export function createApp(
       .all() as EventRow[]
     res.json(rows.map(eventView))
   })
-  app.use('/api/workspace',workspaceRouter(db,clock))
-  app.use('/api',ticketRouter(db,clock))
+  app.get('/api/model/weights', (_req, res) => {
+    if (!existsSync(weights))
+      throw new HttpError(404, 'MODEL_ABSENT', 'Run npm run model:setup to enable local inference.')
+    res.sendFile(weights, { dotfiles: 'allow' })
+  })
+  app.use('/api', assistantRouter(db, clock))
+  app.use('/api/workspace', workspaceRouter(db, clock))
+  app.use('/api', ticketRouter(db, clock))
   app.use('/api/events', eventRouter(db, clock))
   app.use('/api', bookingRouter(db, clock))
   app.use('/api', commerceRouter(db, clock), discoveryRouter(db, clock), studioRouter(db, clock))

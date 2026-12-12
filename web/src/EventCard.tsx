@@ -23,23 +23,28 @@ function VenueGuide({ show, close }: { show: Show; close: () => void }) {
       ) : loading ? (
         <p>Loading venue details…</p>
       ) : (
-        <dl className="guide-lines">
-          {(
-            [
-              [MapPin, 'Location', v?.address],
-              [DoorOpen, 'Arrival', v?.arrival],
-              [Accessibility, 'Accessibility', v?.accessibility],
-            ] as const
-          ).map(([Icon, title, value]) => (
-            <div key={title}>
-              <Icon size={17} />
-              <div>
-                <dt>{title}</dt>
-                <dd>{value || 'Details pending from the organizer.'}</dd>
+        <>
+          <a className="text-link" href={'#venue/' + encodeURIComponent(show.venue)}>
+            Open venue map and directions
+          </a>
+          <dl className="guide-lines">
+            {(
+              [
+                [MapPin, 'Location', v?.address],
+                [DoorOpen, 'Arrival', v?.arrival],
+                [Accessibility, 'Accessibility', v?.accessibility],
+              ] as const
+            ).map(([Icon, title, value]) => (
+              <div key={title}>
+                <Icon size={17} />
+                <div>
+                  <dt>{title}</dt>
+                  <dd>{value || 'Details pending from the organizer.'}</dd>
+                </div>
               </div>
-            </div>
-          ))}
-        </dl>
+            ))}
+          </dl>
+        </>
       )}
     </Modal>
   )
@@ -51,17 +56,22 @@ export default function EventCard({
   saved,
   onSaved,
   reason,
+  highlighted,
+  selectVenue,
 }: {
   show: Show
   now: number
   book: (s: Show) => void
   saved: boolean
   onSaved: () => void
+  highlighted?: boolean
+  selectVenue?: () => void
   reason?: string
 }) {
   const [venue, setVenue] = useState(false),
     [busy, setBusy] = useState(false),
     [error, setError] = useState('')
+  const [joined, setJoined] = useState(false)
   const blocked = unavailable(show, now)
   async function toggle() {
     setBusy(true)
@@ -77,7 +87,7 @@ export default function EventCard({
     }
   }
   return (
-    <article className="event-card">
+    <article className={'event-card' + (highlighted ? ' highlighted' : '')}>
       <div className="card-art">
         <Poster show={show} />
         <span className="date-stamp">
@@ -100,7 +110,14 @@ export default function EventCard({
           <i className={'cat-dot cat-' + show.category.toLowerCase()} />
           {show.category}
         </div>
-        <h3>{show.name}</h3>
+        <h3>
+          <a href={'#event/' + show.id}>{show.name}</a>
+        </h3>
+        {selectVenue && (
+          <button className="text-link" onClick={selectVenue}>
+            Select on map
+          </button>
+        )}
         <div className="card-details">
           <button
             className="venue-link"
@@ -116,6 +133,22 @@ export default function EventCard({
             {dateLabel(show.startsAt)} · {timeLabel(show.startsAt)} IST
           </span>
         </div>
+        {blocked === 'Sold out' && (
+          <button
+            className="text-link"
+            disabled={joined}
+            onClick={async () => {
+              try {
+                await send('/events/' + show.id + '/waitlist', {})
+                setJoined(true)
+              } catch (e) {
+                setError(message(e))
+              }
+            }}
+          >
+            {joined ? 'On the waitlist' : 'Join waitlist'}
+          </button>
+        )}
         {error && <ErrorNote>{error}</ErrorNote>}
         <div className="card-bottom">
           <strong>

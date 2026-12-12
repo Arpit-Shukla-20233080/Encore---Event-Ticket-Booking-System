@@ -26,19 +26,20 @@ function exportGuests(rows: Guest[]) {
   setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 export default function Guests({ revision, refresh, eventId }: Common & { eventId: string }) {
+  const [page, setPage] = useState(0)
   const [q, setQ] = useState(''),
     [busy, setBusy] = useState(''),
     [feedback, setFeedback] = useState('')
-  const events = useRemote<Show[]>('/admin/events', revision)
+  const events = useRemote<Show[]>('/workspace/events', revision)
   const result = useRemote<Guest[]>(
-    '/admin/guests?' + new URLSearchParams({ eventId, q }),
+    '/workspace/guests?' + new URLSearchParams({ eventId, q }),
     revision,
   )
   async function admit(id: string) {
     setBusy(id)
     setFeedback('')
     try {
-      await send('/admin/guests/' + id + '/check-in', {})
+      await send('/workspace/guests/' + id + '/check-in', {})
       refresh()
     } catch (e) {
       setFeedback(message(e))
@@ -71,7 +72,10 @@ export default function Guests({ revision, refresh, eventId }: Common & { eventI
               type="search"
               aria-label="Search guests"
               value={q}
-              onChange={(e) => setQ(e.target.value)}
+              onChange={(e) => {
+                setPage(0)
+                setQ(e.target.value)
+              }}
               placeholder="Name, email or booking ID"
             />
           </label>
@@ -79,6 +83,7 @@ export default function Guests({ revision, refresh, eventId }: Common & { eventI
             aria-label="Filter guests by event"
             value={eventId}
             onChange={(e) => {
+              setPage(0)
               location.hash = 'organizer/guests' + (e.target.value ? '/' + e.target.value : '')
             }}
           >
@@ -104,7 +109,7 @@ export default function Guests({ revision, refresh, eventId }: Common & { eventI
                 </tr>
               </thead>
               <tbody>
-                {result.data.map((g) => (
+                {result.data.slice(page * 30, page * 30 + 30).map((g) => (
                   <tr key={g.id}>
                     <td>
                       <strong>{g.name}</strong>
@@ -137,6 +142,21 @@ export default function Guests({ revision, refresh, eventId }: Common & { eventI
                 ))}
               </tbody>
             </table>
+            <div className="map-tools">
+              <button className="btn outline" disabled={!page} onClick={() => setPage(page - 1)}>
+                Previous guests
+              </button>
+              <span>
+                Page {page + 1} of {Math.ceil(result.data.length / 30)}
+              </span>
+              <button
+                className="btn outline"
+                disabled={(page + 1) * 30 >= result.data.length}
+                onClick={() => setPage(page + 1)}
+              >
+                Next guests
+              </button>
+            </div>
           </div>
         ) : (
           !result.loading && (

@@ -1,8 +1,12 @@
-import {migrate} from './migrations.ts'
+import { migrate } from './migrations.ts'
 import { DatabaseSync } from 'node:sqlite'
 
-export function transaction<T>(db: DatabaseSync, work: () => T): T {
-  db.exec('BEGIN IMMEDIATE')
+export function transaction<T>(
+  db: DatabaseSync,
+  work: () => T,
+  mode: 'read' | 'write' = 'write',
+): T {
+  db.exec(mode === 'read' ? 'BEGIN' : 'BEGIN IMMEDIATE')
   try {
     const value = work()
     db.exec('COMMIT')

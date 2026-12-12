@@ -7,7 +7,7 @@ import { ErrorNote, Modal, Retry, useRemote } from '../ui'
 
 const blankVenue: Venue = { name: '', address: '', arrival: '', accessibility: '', events: 0 }
 export default function Venues({ revision, refresh }: Common) {
-  const result = useRemote<Venue[]>('/venues', revision)
+  const result = useRemote<Venue[]>('/workspace/venues', revision)
   const [editing, setEditing] = useState<Venue | null>(null),
     [error, setError] = useState(''),
     [busy, setBusy] = useState(false)
@@ -21,8 +21,14 @@ export default function Venues({ revision, refresh }: Common) {
     setError('')
     try {
       await send(
-        '/admin/venues',
-        { ...Object.fromEntries(new FormData(e.currentTarget)), createOnly: !editing?.name },
+        '/workspace/venues',
+        {
+          ...Object.fromEntries(new FormData(e.currentTarget)),
+          lat: e.currentTarget.latitude.value ? Number(e.currentTarget.latitude.value) : null,
+          lng: e.currentTarget.longitude.value ? Number(e.currentTarget.longitude.value) : null,
+          stepFree: e.currentTarget.access.checked,
+          createOnly: !editing?.name,
+        },
         'PUT',
       )
       setEditing(null)
@@ -95,6 +101,8 @@ export default function Venues({ revision, refresh }: Common) {
             </label>
             {(
               [
+                ['neighborhood', 'Neighborhood'],
+                ['transit', 'Nearby transit'],
                 ['address', 'Address'],
                 ['arrival', 'Arrival instructions'],
                 ['accessibility', 'Accessibility notes'],
@@ -105,6 +113,34 @@ export default function Venues({ revision, refresh }: Common) {
                 <textarea name={k} defaultValue={editing[k]} maxLength={500} rows={2} />
               </label>
             ))}
+            <div className="fields-two">
+              <label>
+                Latitude
+                <input
+                  type="number"
+                  step="any"
+                  min="-90"
+                  max="90"
+                  name="latitude"
+                  defaultValue={editing.lat ?? ''}
+                />
+              </label>
+              <label>
+                Longitude
+                <input
+                  type="number"
+                  step="any"
+                  min="-180"
+                  max="180"
+                  name="longitude"
+                  defaultValue={editing.lng ?? ''}
+                />
+              </label>
+            </div>
+            <label>
+              <input type="checkbox" name="access" defaultChecked={!!editing.stepFree} />{' '}
+              Wheelchair-accessible entrance
+            </label>
             {error && <ErrorNote>{error}</ErrorNote>}
             <button className="btn primary" disabled={busy}>
               Save venue

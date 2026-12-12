@@ -5,6 +5,8 @@ import { createApp } from './app.ts'
 import { database, seedDemo } from './bootstrap.ts'
 
 const demo = process.env.ENCORE_DEMO === '1' && process.env.NODE_ENV !== 'production'
+if (demo && !['localhost', '127.0.0.1', '::1'].includes(process.env.HOST || '127.0.0.1'))
+  throw Error('Local demo mode requires a loopback listener.')
 const db = database()
 if (
   process.env.NODE_ENV === 'production' &&

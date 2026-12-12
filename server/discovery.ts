@@ -1,3 +1,4 @@
+import { getPreferences, savePreferences } from './preferences.ts'
 import { Router } from 'express'
 import { z } from 'zod'
 import type { DatabaseSync } from 'node:sqlite'
@@ -14,9 +15,7 @@ export function discoveryRouter(db: DatabaseSync, clock: () => number) {
       })
       .parse(req.body)
     p.categories = [...new Set(p.categories)]
-    db.prepare(
-      'INSERT INTO preferences VALUES(?,?,?) ON CONFLICT(userId) DO UPDATE SET categories=excluded.categories,maxPrice=excluded.maxPrice',
-    ).run(res.locals.user.id, JSON.stringify(p.categories), p.maxPrice)
+    savePreferences(db, res.locals.user.id, p)
     res.json(p)
   })
   r.put('/me/saved/:id', (req, res) => {
@@ -37,11 +36,7 @@ export function discoveryRouter(db: DatabaseSync, clock: () => number) {
   r.get('/discovery', (_req, res) => {
     const uid = res.locals.user.id,
       now = clock()
-    const prefs = db.prepare('SELECT * FROM preferences WHERE userId=?').get(uid)
-    const preferences: Preferences = {
-      categories: prefs ? JSON.parse(String(prefs.categories)) : [],
-      maxPrice: prefs?.maxPrice == null ? null : Number(prefs.maxPrice),
-    }
+    const preferences: Preferences = getPreferences(db, uid)
     const saved = db
       .prepare(
         'SELECT s.eventId FROM saved_events s JOIN events e ON e.id=s.eventId WHERE userId=? AND archived=0 AND startsAt>?',

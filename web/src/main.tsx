@@ -10,10 +10,13 @@ import {
   Ticket,
 } from 'lucide-react'
 import { api, ApiError, message, type Show, type User } from './api'
+import { AccountFlow, ProfilePage, Help, Notifications } from './Personal'
+import { VenuePage } from './Map'
+import EventPage from './EventPage'
 import Auth from './Auth'
 import Discover from './Discover'
 import Bookings from './Bookings'
-import { Checkout } from './Checkout'
+import { Checkout, readPending } from './Checkout'
 import Studio from './Studio'
 import Library from './Library'
 import { Brand, Retry, useRemote } from './ui'
@@ -25,11 +28,22 @@ import '@fontsource/barlow-condensed/latin-700.css'
 import '@fontsource/barlow-condensed/latin-800.css'
 import './style.css'
 import './platform.css'
+import './extension.css'
 
-function Dashboard({ user, logout }: { user: User; logout: () => void }) {
+function Dashboard({
+  user,
+  logout,
+  demo,
+  updateUser,
+}: {
+  user: User
+  logout: () => void
+  demo: boolean
+  updateUser: (u: User) => void
+}) {
   const [revision, setRevision] = useState(0),
     [page, setPage] = useState(location.hash.slice(1) || 'discover')
-  const [selected, setSelected] = useState<Show | null>(null),
+  const [selected, setSelected] = useState<Show | null>(() => readPending(user.id)?.event ?? null),
     [menu, setMenu] = useState(false),
     [signoutError, setSignoutError] = useState('')
   const menuRef = useRef<HTMLDivElement>(null)
@@ -43,6 +57,7 @@ function Dashboard({ user, logout }: { user: User; logout: () => void }) {
       setPage(location.hash.slice(1) || 'discover')
       setSelected(null)
       setMenu(false)
+      refresh()
       window.scrollTo(0, 0)
     }
     const focus = () => {
@@ -51,7 +66,9 @@ function Dashboard({ user, logout }: { user: User; logout: () => void }) {
     }
     window.addEventListener('hashchange', route)
     window.addEventListener('focus', focus)
-    const tick = setInterval(() => setNow(Date.now()), 1000)
+    const tick = setInterval(() => {
+      if (!location.hash.startsWith('#organizer')) setNow(Date.now())
+    }, 1000)
     return () => {
       clearInterval(tick)
       window.removeEventListener('hashchange', route)
@@ -76,13 +93,15 @@ function Dashboard({ user, logout }: { user: User; logout: () => void }) {
       document.removeEventListener('keydown', escape)
     }
   }, [menu])
-  const active =
-    page === 'bookings'
-      ? 'bookings'
-      : page === 'foryou'
-        ? 'foryou'
-        : (page === 'organizer' || page.startsWith('organizer/')) && user.role === 'admin'
-          ? 'organizer'
+  const active = page.startsWith('bookings')
+    ? 'bookings'
+    : page === 'foryou'
+      ? 'foryou'
+      : (page === 'organizer' || page.startsWith('organizer/')) &&
+          (user.role === 'admin' || !!user.workspaceRole)
+        ? 'organizer'
+        : ['profile', 'help', 'notifications', 'venue', 'event'].includes(page.split('/')[0])
+          ? page.split('/')[0]
           : 'discover'
   const initials = user.name
     .split(/\s+/)
@@ -94,7 +113,8 @@ function Dashboard({ user, logout }: { user: User; logout: () => void }) {
     { id: 'discover', name: 'Discover', Icon: Compass },
     { id: 'foryou', name: 'For you', Icon: Sparkles },
     { id: 'bookings', name: 'My bookings', Icon: Ticket },
-    ...(user.role === 'admin'
+    { id: 'help', name: 'Ask Encore', Icon: Sparkles },
+    ...(user.role === 'admin' || user.workspaceRole
       ? [{ id: 'organizer', name: 'Organizer', Icon: SlidersHorizontal }]
       : []),
   ]
@@ -152,6 +172,8 @@ function Dashboard({ user, logout }: { user: User; logout: () => void }) {
                 <div className="account-popup">
                   <strong>{user.name}</strong>
                   <small>{user.email}</small>
+                  <a href="#profile">Edit profile</a>
+                  <a href="#notifications">Waitlist notifications</a>
                   <button onClick={signOut}>
                     <LogOut size={15} />
                     Sign out
@@ -163,15 +185,34 @@ function Dashboard({ user, logout }: { user: User; logout: () => void }) {
           </div>
         </div>
       </header>
-      {active === 'bookings' ? (
+      {active === 'profile' ? (
+        <ProfilePage
+          demo={demo}
+          refresh={() => {
+            void api<{ user: User }>('/auth/me').then((v) => updateUser(v.user))
+            refresh()
+          }}
+        />
+      ) : active === 'help' ? (
+        <Help />
+      ) : active === 'venue' ? (
+        <VenuePage name={decodeURIComponent(page.slice(6))} />
+      ) : active === 'notifications' ? (
+        <main id="main" className="wrap subpage">
+          <Notifications revision={revision} book={setSelected} />
+        </main>
+      ) : active === 'event' ? (
+        <EventPage key={page} id={page.slice(6)} book={setSelected} revision={revision} />
+      ) : active === 'bookings' ? (
         <Bookings
+          receiptId={page.split('/')[1]}
           revision={revision}
           refresh={refresh}
           now={now}
           discover={() => (location.hash = 'discover')}
         />
       ) : active === 'organizer' ? (
-        <Studio refresh={refresh} revision={revision} page={page} />
+        <Studio user={user} refresh={refresh} revision={revision} page={page} />
       ) : catalog.error ? (
         <main id="main" className="wrap subpage">
           <Retry error={catalog.error} retry={refresh} />
@@ -203,7 +244,11 @@ function Dashboard({ user, logout }: { user: User; logout: () => void }) {
       </footer>
       {selected && (
         <Checkout
-          event={catalog.data?.find((e) => e.id === selected.id) ?? selected}
+          userId={user.id}
+          event={
+            catalog.data?.find((e) => e.id === selected.id && e.version >= selected.version) ??
+            selected
+          }
           now={now}
           refresh={refresh}
           close={() => setSelected(null)}
@@ -218,6 +263,12 @@ function Dashboard({ user, logout }: { user: User; logout: () => void }) {
 }
 
 function App() {
+  const [route, setRoute] = useState(location.hash.slice(1))
+  useEffect(() => {
+    const change = () => setRoute(location.hash.slice(1))
+    window.addEventListener('hashchange', change)
+    return () => window.removeEventListener('hashchange', change)
+  }, [])
   const [user, setUser] = useState<User | null>(null),
     [demo, setDemo] = useState(false),
     [loading, setLoading] = useState(true)
@@ -275,6 +326,8 @@ function App() {
         />
       </main>
     )
+  if (demo && /^(mailbox|recover|reset|verify)(\/|$)/.test(route))
+    return <AccountFlow key={route} page={route} back={user ? '#profile' : '#discover'} />
   if (!user)
     return (
       <Auth
@@ -289,6 +342,8 @@ function App() {
   return (
     <Dashboard
       user={user}
+      demo={demo}
+      updateUser={setUser}
       logout={() => {
         setUser(null)
         setNotice('')

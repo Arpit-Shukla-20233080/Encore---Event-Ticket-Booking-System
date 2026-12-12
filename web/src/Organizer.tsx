@@ -33,9 +33,12 @@ function Editor({
     setBusy(true)
     setError('')
     try {
-      if (action.type === 'delete') await api('/events/' + action.event.id, { method: 'DELETE' })
+      if (action.type === 'delete')
+        await api('/workspace/events/' + action.event.id, { method: 'DELETE' })
       else if (action.type === 'seats')
-        await send('/events/' + action.event.id + '/add-seats', { seats: Number(f.get('seats')) })
+        await send('/workspace/events/' + action.event.id + '/add-seats', {
+          seats: Number(f.get('seats')),
+        })
       else {
         const body = {
           ...Object.fromEntries(f),
@@ -44,7 +47,11 @@ function Editor({
           startsAt: new Date(f.get('startsAt') + ':00+05:30').toISOString(),
           version: event?.version,
         }
-        await send(event ? '/events/' + event.id : '/events', body, event ? 'PUT' : 'POST')
+        await send(
+          event ? '/workspace/events/' + event.id : '/workspace/events',
+          body,
+          event ? 'PUT' : 'POST',
+        )
       }
       saved()
     } catch (e) {
@@ -89,6 +96,10 @@ function Editor({
             <label>
               Event name
               <input name="name" defaultValue={event?.name} maxLength={100} required />
+            </label>
+            <label>
+              Description
+              <textarea name="description" defaultValue={event?.description} maxLength={1200} />
             </label>
             <div className="fields-two">
               <label>
@@ -194,7 +205,7 @@ export default function Organizer({
   refresh: () => void
   revision: number
 }) {
-  const result = useRemote<Show[]>('/admin/events', revision)
+  const result = useRemote<Show[]>('/workspace/events', revision)
   const [action, setAction] = useState<Action | null>(null)
   function done() {
     setAction(null)

@@ -5,10 +5,12 @@ import { Modal, Empty, ErrorNote, Retry, useRemote } from './ui'
 
 export default function Bookings({
   revision,
+  receiptId,
   refresh,
   now,
   discover,
 }: {
+  receiptId?: string
   revision: number
   refresh: () => void
   now: number
@@ -48,63 +50,77 @@ export default function Bookings({
         <Retry error={result.error} retry={refresh} />
       ) : result.data?.length ? (
         <div className="booking-list">
-          {result.data.map((b) => (
-            <article className={'booking-card ' + b.status} key={b.id}>
-              <div className="ticket-date">
-                <span>{dateLabel(b.event.startsAt, { month: 'short' })}</span>
-                <strong>{dateLabel(b.event.startsAt, { day: '2-digit' })}</strong>
-                <small>{dateLabel(b.event.startsAt, { year: 'numeric' })}</small>
-              </div>
-              <div className="ticket-info">
-                <span className="overline">
-                  {b.event.category} · {b.event.code}
-                </span>
-                <h2>{b.event.name}</h2>
-                <p>
-                  {b.event.venue} · {timeLabel(b.event.startsAt)} IST
-                </p>
-                <div className="ticket-numbers">
-                  <span>
-                    {b.tickets} {b.tickets === 1 ? 'ticket' : 'tickets'} × {currency(b.unitPrice)}
-                  </span>
-                  <strong>{currency(b.payment?.amount ?? b.totalPrice)}</strong>
+          {receiptId && (
+            <a className="text-link" href="#bookings">
+              All bookings
+            </a>
+          )}
+          {receiptId && !result.data.some((b) => b.id === receiptId) && <p>Receipt unavailable.</p>}
+          {result.data
+            .filter((b) => !receiptId || b.id === receiptId)
+            .map((b) => (
+              <article className={'booking-card ' + b.status} key={b.id}>
+                <div className="ticket-date">
+                  <span>{dateLabel(b.event.startsAt, { month: 'short' })}</span>
+                  <strong>{dateLabel(b.event.startsAt, { day: '2-digit' })}</strong>
+                  <small>{dateLabel(b.event.startsAt, { year: 'numeric' })}</small>
                 </div>
-                {b.payment && (
-                  <div className="wallet-payment">
-                    {b.payment.status === 'refunded' ? 'Refunded' : 'Paid'}{' '}
-                    {currency(b.payment.amount)} · Demo {b.payment.instrument.replace('test_', '')}
-                    {b.payment.coupon
-                      ? ' · ' + b.payment.coupon + ' saved ' + currency(b.payment.discount)
-                      : ''}
-                    <small>{b.payment.reference}</small>
+                <div className="ticket-info">
+                  <span className="overline">
+                    {b.event.category} · {b.event.code}
+                  </span>
+                  <h2>{b.event.name}</h2>
+                  <p>
+                    {b.event.venue} · {timeLabel(b.event.startsAt)} IST
+                  </p>
+                  <div className="ticket-numbers">
+                    <span>
+                      {b.tickets} {b.tickets === 1 ? 'ticket' : 'tickets'} × {currency(b.unitPrice)}
+                    </span>
+                    <strong>{currency(b.payment?.amount ?? b.totalPrice)}</strong>
                   </div>
-                )}
-                <small>
-                  Booked{' '}
-                  {dateLabel(b.bookedAt, { day: 'numeric', month: 'short', year: 'numeric' })} ·{' '}
-                  {b.id.slice(0, 8).toUpperCase()}
-                </small>
-              </div>
-              <div className="ticket-end">
-                <span className={'status ' + b.status}>
-                  {b.status === 'confirmed' ? <Check size={13} /> : null}
-                  {b.status === 'confirmed' ? 'Confirmed' : 'Cancelled'}
-                </span>
-                <div className="barcode" aria-hidden="true" />
-                {b.status === 'confirmed' && Date.parse(b.event.startsAt) > now && (
-                  <button
-                    className="text-link"
-                    onClick={() => {
-                      setError('')
-                      setSelected(b)
-                    }}
-                  >
-                    Cancel booking
-                  </button>
-                )}
-              </div>
-            </article>
-          ))}
+                  {b.payment && (
+                    <div className="wallet-payment">
+                      {b.payment.status === 'refunded' ? 'Refunded' : 'Paid'}{' '}
+                      {currency(b.payment.amount)} · Demo{' '}
+                      {b.payment.instrument.replace('test_', '')}
+                      {b.payment.coupon
+                        ? ' · ' + b.payment.coupon + ' saved ' + currency(b.payment.discount)
+                        : ''}
+                      <small>{b.payment.reference}</small>
+                    </div>
+                  )}
+                  <small>
+                    Booked{' '}
+                    {dateLabel(b.bookedAt, { day: 'numeric', month: 'short', year: 'numeric' })} ·{' '}
+                    {b.id.slice(0, 8).toUpperCase()}
+                  </small>
+                </div>
+                <div className="ticket-end">
+                  <span className={'status ' + b.status}>
+                    {b.status === 'confirmed' ? <Check size={13} /> : null}
+                    {b.status === 'confirmed' ? 'Confirmed' : 'Cancelled'}
+                  </span>
+                  {b.status === 'confirmed' && (
+                    <a className="text-link" download href={'/api/bookings/' + b.id + '/calendar'}>
+                      Add to calendar
+                    </a>
+                  )}
+                  <div className="barcode" aria-hidden="true" />
+                  {b.status === 'confirmed' && Date.parse(b.event.startsAt) > now && (
+                    <button
+                      className="text-link"
+                      onClick={() => {
+                        setError('')
+                        setSelected(b)
+                      }}
+                    >
+                      Cancel booking
+                    </button>
+                  )}
+                </div>
+              </article>
+            ))}
         </div>
       ) : result.loading ? (
         <p className="loading">Loading your tickets…</p>

@@ -1,3 +1,5 @@
+import { VenueMap } from './Map'
+import type { Venue } from '../../shared/contracts'
 import EventCard from './EventCard'
 import { Trending } from './Library'
 import type { Feed } from '../../shared/contracts'
@@ -28,13 +30,23 @@ const categoryIcons: Record<string, typeof Music2> = {
   Arts: Palette,
 }
 type Filters = {
+  neighborhood: string
+  stepFree: string
   venue: string
   dateFrom: string
   dateTo: string
   minPrice: string
   maxPrice: string
 }
-const defaults: Filters = { venue: '', dateFrom: '', dateTo: '', minPrice: '', maxPrice: '' }
+const defaults: Filters = {
+  neighborhood: '',
+  stepFree: '',
+  venue: '',
+  dateFrom: '',
+  dateTo: '',
+  minPrice: '',
+  maxPrice: '',
+}
 
 function FilterForm({
   value,
@@ -70,6 +82,22 @@ function FilterForm({
             onChange={(e) => change('venue', e.target.value)}
             placeholder="Any venue"
           />
+        </label>
+        <label>
+          Neighborhood
+          <input
+            value={draft.neighborhood}
+            onChange={(e) => change('neighborhood', e.target.value)}
+            placeholder="Any neighborhood"
+          />
+        </label>
+        <label>
+          <input
+            type="checkbox"
+            checked={!!draft.stepFree}
+            onChange={(e) => change('stepFree', e.target.checked ? '1' : '')}
+          />{' '}
+          Wheelchair-accessible entrance
         </label>
         <div className="fields-two">
           <label>
@@ -222,6 +250,9 @@ export default function Discover({
             : value,
       )
   }
+  const venues = useRemote<Venue[]>('/venues', revision),
+    [mapping, setMapping] = useState(false),
+    [pin, setPin] = useState('')
   const feed = useRemote<Feed>('/discovery', revision)
   const result = useRemote<Show[]>('/events/search?' + params, revision)
   const featured = catalog.find((e) => e.code === 'GLOW-04') ?? catalog[0]
@@ -249,6 +280,14 @@ export default function Discover({
             </h2>
           </div>
           <div className="search-tools">
+            <button
+              className="btn outline"
+              aria-pressed={mapping}
+              onClick={() => setMapping(!mapping)}
+            >
+              <MapPin size={16} />
+              {mapping ? 'Hide map' : 'Venue map'}
+            </button>
             <label className="search-wrap">
               <Search size={17} />
               <input
@@ -290,6 +329,13 @@ export default function Discover({
             </button>
           )}
         </nav>
+        {mapping && venues.data && result.data && (
+          <VenueMap
+            venues={venues.data.filter((v) => result.data!.some((e) => e.venue === v.name))}
+            selected={pin}
+            onSelect={setPin}
+          />
+        )}
         <div className="results" aria-live="polite" aria-busy={result.loading}>
           {result.error ? (
             <Retry error={result.error} retry={retry} />
@@ -297,6 +343,8 @@ export default function Discover({
             <div className="event-grid">
               {result.data.map((s) => (
                 <EventCard
+                  highlighted={mapping && pin === s.venue}
+                  selectVenue={mapping ? () => setPin(s.venue) : undefined}
                   key={s.id}
                   show={s}
                   now={now}

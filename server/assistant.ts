@@ -1,0 +1,239 @@
+import type { DatabaseSync } from 'node:sqlite'
+import { Router } from 'express'
+import { z } from 'zod'
+import type { User } from '../shared/contracts.ts'
+
+import { report, localDay } from './reports.ts'
+
+type Evidence = { text: string; href: string }
+const money = (paise: number) =>
+  '₹' + (paise / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 })
+const categories: Record<string, string> = {
+  comedy: 'Comedy',
+  concert: 'Concert',
+  jazz: 'Music',
+  music: 'Music',
+  theatre: 'Theatre',
+  theater: 'Theatre',
+  workshop: 'Workshop',
+  sports: 'Sports',
+  family: 'Family',
+}
+function intent(q: string) {
+  if (/\b(sales|revenue|collections|analytics|refunds this week)\b/i.test(q)) return 'report'
+  if (/\b(paid|pay|receipt|bookings?|my tickets|wallet|coupon savings)\b/i.test(q)) return 'wallet'
+  if (/\b(entrance|transit|venue|address|reach|directions)\b/i.test(q)) return 'venue'
+  if (
+    /event|weekend|under|accessible|show|concert|comedy|workshop|theatre|sports|family|find/i.test(
+      q,
+    )
+  )
+    return 'catalog'
+  return 'clarify'
+}
+function lookup(db: DatabaseSync, user: User, tool: string, q: string, now: number) {
+  let summary = '',
+    facts: Evidence[] = []
+  if (tool === 'wallet') {
+    const rows = db
+      .prepare(
+        `SELECT e.name,b.id,p.reference,p.amountCents,p.status,q.discountCents FROM bookings b JOIN events e ON e.id=b.eventId JOIN payments p ON p.bookingId=b.id JOIN quotes q ON q.id=p.quoteId WHERE b.userId=? ORDER BY b.bookedAt DESC,b.rowid DESC LIMIT 3`,
+      )
+      .all(user.id)
+    facts = rows.map((r) => ({
+      text:
+        r.name +
+        ' · ' +
+        money(Number(r.amountCents)) +
+        (r.status === 'refunded' ? ' refunded' : ' paid') +
+        ' after ' +
+        money(Number(r.discountCents)) +
+        ' savings · ' +
+        r.reference,
+      href: '#bookings/' + r.id,
+    }))
+    summary = facts.length
+      ? 'Your latest payment receipts.'
+      : 'Your wallet has no payment receipts.'
+  } else if (tool === 'report') {
+    const r = report(db, user, {}, now),
+      a = r.current,
+      b = r.previous
+    summary =
+      'Net collections ' +
+      money(a.net) +
+      ' versus ' +
+      money(b.net) +
+      ' in the preceding seven days.'
+    facts = [
+      {
+        text:
+          'Collected ' +
+          money(a.collected) +
+          ' versus ' +
+          money(b.collected) +
+          '. Refunds ' +
+          money(a.refunds) +
+          ' versus ' +
+          money(b.refunds) +
+          '.',
+        href: '#organizer/reports',
+      },
+    ]
+    if (r.undatedRefunds.length)
+      facts.push({
+        text:
+          r.undatedRefunds.length +
+          ' legacy refunds have no posting date and cannot be assigned to these periods.',
+        href: '#organizer/reports',
+      })
+    const deltas = new Map<string, number>()
+    for (const [rows, sign] of [
+      [r.rows, 1],
+      [r.previousRows, -1],
+    ] as const)
+      for (const x of rows)
+        deltas.set(
+          x.event,
+          (deltas.get(x.event) || 0) + sign * (x.kind === 'sale' ? 1 : -1) * x.collected,
+        )
+    const driver = [...deltas].sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]))[0]
+    if (driver)
+      facts.push({
+        text: driver[0] + ' contributed a change of ' + money(driver[1]) + '.',
+        href: '#organizer/reports',
+      })
+  } else if (tool === 'venue') {
+    const rows = db
+      .prepare('SELECT v.*,d.transit FROM venues v LEFT JOIN venue_details d ON d.name=v.name')
+      .all()
+    const v = rows.find((v) => q.toLowerCase().includes(String(v.name).split(',')[0].toLowerCase()))
+    if (v)
+      facts = [
+        {
+          text: [v.name, v.address, v.transit, v.arrival, v.accessibility]
+            .filter(Boolean)
+            .join(' · '),
+          href: '#venue/' + encodeURIComponent(String(v.name)),
+        },
+      ]
+    summary = v
+      ? 'Venue guide.'
+      : 'Which venue do you mean? Include its name to look up the entrance and transit.'
+  } else if (tool === 'catalog') {
+    const cat = Object.keys(categories).find((k) => q.toLowerCase().includes(k)),
+      wheel = /wheelchair|accessible|step.free/i.test(q)
+    const max = q.match(
+      /(under|below|less than|up to|at most)\s*(?:₹|rs\.?|inr)?\s*([\d,]+(?:\.\d{1,2})?)/i,
+    )
+    const budget = max
+      ? Math.round(Number(max[2].replaceAll(',', '')) * 100) -
+        (/up to|at most/i.test(max[1]) ? 0 : 1)
+      : null
+    const date = localDay(now),
+      mid = Date.parse(date + 'T00:00:00+05:30'),
+      weekday = new Date(date + 'T12:00Z').getUTCDay()
+    const weekend = /weekend/i.test(q),
+      sat = mid + (weekday === 0 ? -1 : 6 - weekday) * 86400000
+    const shows = db
+      .prepare(
+        `SELECT e.*,v.stepFree,v.neighborhood FROM events e LEFT JOIN venue_details v ON v.name=e.venue WHERE archived=0 AND seatsAvailable>0 AND startsAt>? AND (? IS NULL OR category=? COLLATE NOCASE) AND (? IS NULL OR priceCents<=?) AND (?=0 OR stepFree=1) AND startsAt>=? AND (?=0 OR startsAt<?) ORDER BY startsAt,code`,
+      )
+      .all(
+        new Date(now).toISOString(),
+        cat ? categories[cat] : null,
+        cat ? categories[cat] : null,
+        budget,
+        budget,
+        Number(wheel),
+        new Date(weekend ? sat : now).toISOString(),
+        Number(weekend),
+        new Date(sat + 2 * 86400000).toISOString(),
+      )
+    const venues = db.prepare('SELECT name,neighborhood FROM venue_details').all()
+    const area = venues.find(
+      (v) => v.neighborhood && q.toLowerCase().includes(String(v.neighborhood).toLowerCase()),
+    )?.neighborhood
+    const exact = shows.filter((e) => q.toLowerCase().includes(String(e.name).toLowerCase()))
+    const terms = q
+      .replace(
+        /\b(which|what|are|there|any|events?|shows?|find|me|happening|this|weekend|under|below|less|than|at|most|up|to|wheelchair|accessible|step|free|in|bengaluru|the|some|please|for|can|you|a|an|with|i|see|list|is|tickets?|available|cost|price|rupees|rs|inr)\b/gi,
+        ' ',
+      )
+      .replace(/[₹\d.,?!-]/g, ' ')
+      .trim()
+      .toLowerCase()
+      .split(/\s+/)
+      .filter(
+        (w) =>
+          w &&
+          !Object.keys(categories).includes(w) &&
+          !String(area ?? '')
+            .toLowerCase()
+            .includes(w),
+      )
+    const matched = (
+      exact.length
+        ? exact
+        : shows.filter(
+            (e) =>
+              (!area || e.neighborhood === area) &&
+              terms.every((w) =>
+                (e.name + ' ' + e.venue + ' ' + e.category).toLowerCase().includes(w),
+              ),
+          )
+    ).slice(0, 5)
+    facts = matched.map((e) => ({
+      text:
+        e.name +
+        ' · ' +
+        localDay(Date.parse(String(e.startsAt))) +
+        ' · ' +
+        e.venue +
+        ' · ' +
+        money(Number(e.priceCents)) +
+        ' · ' +
+        e.seatsAvailable +
+        ' available',
+      href: '#event/' + e.id,
+    }))
+    summary = facts.length
+      ? 'Available events matching your question.'
+      : 'No available event matches those filters in the catalog.'
+  } else summary = 'Which event, venue, receipt or sales period would you like to look up?'
+  return { summary, facts }
+}
+export function assistantRouter(db: DatabaseSync, clock: () => number) {
+  const r = Router()
+  r.post('/assistant', async (req, res) => {
+    const { question: q, tool: requested } = z
+      .object({
+        tool: z.enum(['catalog', 'wallet', 'venue', 'report', 'clarify']).optional(),
+        question: z.string().trim().min(1).max(500),
+      })
+      .parse(req.body)
+    const u: User = res.locals.user
+    let tool = intent(q),
+      mode = 'Search and lookup'
+    if (
+      /another (user|account|attendee|org)|other (user|org|account)|someone else|[\w.+-]+@[\w.-]+|\b(private|password|phone number)\b/i.test(
+        q,
+      )
+    ) {
+      res.json({
+        mode: 'Account boundary',
+        summary: 'I can only look up your own receipts and authorized workspace records.',
+        facts: [],
+      })
+      return
+    }
+    if (tool === 'clarify' && requested === 'catalog' && /recommend|lineup|gig/i.test(q))
+      tool = requested
+    if (tool === 'clarify' && requested === 'venue' && /where|arrive/i.test(q)) tool = requested
+    if (tool === 'clarify' && requested === 'wallet' && /my|mine/i.test(q)) tool = requested
+    if (tool === 'clarify' && requested === 'report' && /turnover|income/i.test(q)) tool = requested
+    const result = lookup(db, u, tool, q, clock())
+    res.json({ mode, ...result })
+  })
+  return r
+}

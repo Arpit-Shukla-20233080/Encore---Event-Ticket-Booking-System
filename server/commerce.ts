@@ -13,7 +13,15 @@ const code = z
   .trim()
   .toUpperCase()
   .regex(/^[A-Z0-9_-]{2,24}$/)
-export const instrument = z.enum(['test_card', 'test_upi', 'test_wallet', 'test_decline','test_bank','test_cancel','test_timeout'])
+export const instrument = z.enum([
+  'test_card',
+  'test_upi',
+  'test_wallet',
+  'test_decline',
+  'test_bank',
+  'test_cancel',
+  'test_timeout',
+])
 type QuoteRow = {
   id: string
   userId: string
@@ -86,7 +94,8 @@ export function validatePayment(
       'QUOTE_CHANGED',
       'Review the latest ticket price and start a new checkout.',
     )
-  discount(db, q.coupon, e.id, tickets * e.priceCents)
+  if (discount(db, q.coupon, e.id, tickets * e.priceCents) !== q.discountCents)
+    throw new HttpError(409, 'QUOTE_CHANGED', 'The discount changed. Request a fresh quote.')
   const due = tickets * q.unitCents - q.discountCents
 
   return { amount: due, method: due === 0 ? 'free' : method }

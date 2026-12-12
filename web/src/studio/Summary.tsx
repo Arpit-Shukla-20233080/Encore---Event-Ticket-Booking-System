@@ -71,6 +71,25 @@ export default function Summary({ revision, refresh }: Common) {
               </div>
             ))}
           </div>
+          <details>
+            <summary>Daily values table</summary>
+            <table>
+              <thead>
+                <tr>
+                  <th>Day (IST)</th>
+                  <th>Booked value</th>
+                </tr>
+              </thead>
+              <tbody>
+                {data.days.map((d) => (
+                  <tr key={d.day}>
+                    <td>{d.day}</td>
+                    <td>{currency(d.value)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </details>
         </section>
         <section className="studio-panel quick">
           <h2>Box office tools</h2>

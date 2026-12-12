@@ -1,13 +1,14 @@
 import type { DatabaseSync } from 'node:sqlite'
-import {transaction} from './store.ts'
+import { transaction } from './store.ts'
 
 // Version zero is the assessment database. Its tables and primary keys stay in place.
 export function migrate(db: DatabaseSync) {
- transaction(db,()=>{
- const version=Number(db.prepare('PRAGMA user_version').get()!.user_version)
- if(version>1) throw Error('This database requires a newer version of Encore.')
- if(version===1) return
- db.exec(`
+  transaction(db, () => {
+    const version = Number(db.prepare('PRAGMA user_version').get()!.user_version)
+    if (version > 2) throw Error('This database requires a newer version of Encore.')
+    if (version === 2) return
+    if (version === 0)
+      db.exec(`
  CREATE TABLE organizations(id TEXT PRIMARY KEY,name TEXT NOT NULL,description TEXT NOT NULL,contact TEXT NOT NULL) STRICT;
  CREATE TABLE memberships(userId TEXT PRIMARY KEY REFERENCES users(id),orgId TEXT NOT NULL REFERENCES organizations(id),role TEXT NOT NULL CHECK(role IN ('owner','staff'))) STRICT;
  ALTER TABLE events ADD COLUMN orgId TEXT REFERENCES organizations(id);
@@ -31,5 +32,10 @@ export function migrate(db: DatabaseSync) {
  CREATE TABLE drafts(id TEXT PRIMARY KEY,sourceId TEXT NOT NULL REFERENCES events(id),orgId TEXT REFERENCES organizations(id),name TEXT NOT NULL,venue TEXT NOT NULL,category TEXT NOT NULL,priceCents INTEGER NOT NULL,description TEXT NOT NULL,policy TEXT NOT NULL) STRICT;
  PRAGMA user_version=1;
  `)
- })
+    db.exec(`CREATE TABLE preferences_v2(userId TEXT PRIMARY KEY REFERENCES users(id),categories TEXT NOT NULL,maxPaise INTEGER CHECK(maxPaise>=0)) STRICT;
+ INSERT INTO preferences_v2 SELECT userId,categories,CAST(round(maxPrice*100) AS INTEGER) FROM preferences;
+ DROP TABLE preferences;
+ ALTER TABLE preferences_v2 RENAME TO preferences;
+ PRAGMA user_version=2;`)
+  })
 }
