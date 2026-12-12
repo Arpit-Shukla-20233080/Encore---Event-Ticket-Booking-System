@@ -174,7 +174,7 @@ AI made it practical to turn edge cases into executable tests during development
 
 The commits carry Arpit’s Git author identity and an OpenAI Codex co-author trailer. This gives both contributors credit on each assisted change. Time spent and lines written by each contributor were never measured. Use `git log --format=full` to inspect the original history.
 
-The follow-up request expanded the platform into a shopper experience and a dedicated organizer workspace. The feature guide reproduces the two project requests and explains the delivered work in 18 retrospective master prompts and answers. [Master prompt guide](prompts/MASTER-PROMPTS.md)
+The reviewer guide pairs 34 retrospective master prompts with implementation answers and evidence. It follows the assessment, the Bengaluru season brief, and the local feedback that shaped nearby music search, model selection and the two workspaces. [Master prompt guide](prompts/MASTER-PROMPTS.md)
 
 For product research, Codex consulted BookMyShow's Bengaluru event discovery and organizer offerings, including browsing, coupons, reporting and gate entry. Encore's code, visual identity, payment simulator and studio were developed for this repository. [Event discovery](https://in.bookmyshow.com/explore/events-bengaluru) · [Organizer services](https://in.bookmyshow.com/list-your-show/)
 
