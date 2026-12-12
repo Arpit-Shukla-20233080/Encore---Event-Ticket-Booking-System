@@ -2,6 +2,31 @@ import { test, type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { fixture, eventInput } from './support.ts'
 
+test('two approved quotes compete for one redemption and a zero-due order gets a free receipt',async t=>{
+ const f=await setup(t)
+ await f.api('POST','/admin/promotions',{...f.offer,percent:100},f.admin)
+ const [one,two]=await Promise.all([f.quote(2,'FAN15'),f.quote(2,'FAN15')])
+ const results=await Promise.all([f.pay(one.data.id,'test_card','first'),f.pay(two.data.id,'test_wallet','second')])
+ assert.deepEqual(results.map(r=>r.status).sort(),[201,409])
+ const receipt=results.find(r=>r.status===201)!.data.payment
+ assert.equal(receipt.amount,0)
+ assert.equal(receipt.instrument,'free')
+ assert.equal((await f.api('GET','/events',undefined,f.buyer)).data[0].seatsAvailable,3)
+})
+
+test('reporting can compare the two seven-day periods and venue creation detects duplicate names',async t=>{
+ const f=await setup(t)
+ await f.api('POST','/events/'+f.event.id+'/book',{tickets:1},f.buyer)
+ f.setNow('2030-01-09T12:00:00Z')
+ const admin=(await f.api('POST','/auth/login',{email:'ops@test.example',password:'a long test password'})).data.token
+ const get=async(period:string)=>(await f.api('GET','/admin/overview?period='+period,undefined,admin)).data
+ assert.equal((await get('current')).days.reduce((n:number,d:{value:number})=>n+d.value,0),0)
+ assert.equal((await get('previous')).days.reduce((n:number,d:{value:number})=>n+d.value,0),499.95)
+ const v={name:'Studio 6',address:'The arts district',arrival:'West door',accessibility:'Ask at reception',createOnly:true}
+ assert.equal((await f.api('PUT','/admin/venues',v,admin)).status,200)
+ assert.equal((await f.api('PUT','/admin/venues',{...v,address:'Second address'},admin)).status,409)
+})
+
 async function setup(t: TestContext) {
   const f = await fixture(t),
     admin = await f.account('ops@test.example', true),
