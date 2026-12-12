@@ -11,7 +11,6 @@ try {
   const db = openStore(join(temp, 'seed.sqlite'))
   try {
     await seedDemo(db, '2030-01-01')
-    db.exec("UPDATE users SET passwordHash=''; VACUUM")
     await build({ mode: 'pages', base: './', build: { outDir: output, emptyOutDir: true } })
     db.prepare('VACUUM INTO ?').run(join(output, 'demo.sqlite'))
   } finally {

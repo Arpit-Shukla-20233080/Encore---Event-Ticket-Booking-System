@@ -7,6 +7,12 @@ export default defineConfig(({ mode }) => ({
     mode === 'pages'
       ? {
           alias: {
+            './credentials.ts': fileURLToPath(
+              new URL('./web/pages/credentials.js', import.meta.url),
+            ),
+            'express-rate-limit': fileURLToPath(
+              new URL('./web/pages/rate-limit.js', import.meta.url),
+            ),
             express: fileURLToPath(new URL('./web/pages/router.js', import.meta.url)),
             'node:crypto': fileURLToPath(new URL('./web/pages/crypto.js', import.meta.url)),
           },

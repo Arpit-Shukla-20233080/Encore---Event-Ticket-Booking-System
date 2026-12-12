@@ -13,6 +13,7 @@ export function Router() {
       })
     },
     use(path, child) {
+      if (path.routes) return router.use('', path)
       if (typeof path === 'function') {
         guards.push(path)
         return
@@ -38,12 +39,13 @@ export function Router() {
   return router
 }
 
-export async function dispatch(router, url, options, user) {
+export async function dispatch(router, url, options, session) {
   for (const route of router.routes) {
     if (route.method !== (options.method || 'GET')) continue
     const matched = route.match(url.pathname)
     if (!matched) continue
     const req = {
+      headers: { authorization: session.token ? 'Bearer ' + session.token : undefined },
       params: matched.params,
       query: Object.fromEntries(url.searchParams),
       body: options.body ? JSON.parse(options.body) : {},
@@ -53,7 +55,15 @@ export async function dispatch(router, url, options, user) {
       type = 'text/plain',
       response
     const res = {
-      locals: { user },
+      locals: {},
+      cookie(_name, value) {
+        session.token = value
+        return this
+      },
+      clearCookie() {
+        session.token = ''
+        return this
+      },
       status(n) {
         status = n
         return this

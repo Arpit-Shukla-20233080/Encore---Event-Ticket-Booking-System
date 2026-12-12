@@ -8,6 +8,8 @@
 
 Choose **Attendee** to book tickets or **Organizer** to explore sales. The GitHub Pages demo saves changes in your browser and simulates every payment.
 
+In **Ask Encore**, try **music event today**. Dates use Bengaluru time. Instant lookup works immediately. On a WebGPU-capable device, clear **Use instant search and lookup** to run Qwen2.5 3B in the browser. Its first use downloads about 2 GB.
+
 React · TypeScript · Express · Built-in Node SQLite · Idempotent Checkout · Multi-Org Studio · Local Qwen2.5 Assistant · Playwright E2E
 
 ![Node.js 24.12+](https://img.shields.io/badge/Node.js-24.12%2B-417E38)

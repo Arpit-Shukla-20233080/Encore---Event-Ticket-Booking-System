@@ -33,7 +33,12 @@ const categories: Record<string, string> = {
   sports: 'Sports',
   family: 'Family',
   kids: 'Family',
+  kid: 'Family',
   children: 'Family',
+  gigs: 'Music',
+  gig: 'Music',
+  band: 'Music',
+  bands: 'Music',
   'stand-up': 'Comedy',
   standup: 'Comedy',
 }
@@ -43,6 +48,7 @@ function intent(q: string) {
   if (/\b(entrance|transit|venue|address|reach|directions)\b/i.test(q)) return 'venue'
   if (
     nearbyPhrase.test(q) ||
+    /\b(kids?|children|gigs?|bands?|today|tomorrow|tonight|stand.up)\b/i.test(q) ||
     /event|weekend|under|accessible|show|concert|music|comedy|workshop|theatre|sports|family|find/i.test(
       q,
     )
@@ -179,18 +185,27 @@ function lookup(
         : String(v.name) + ' is at ' + v.address + '.'
   } else if (tool === 'catalog') {
     const nearby = nearbyPhrase.test(q)
-    const literalCategory = Object.keys(categories).find((k) => q.toLowerCase().includes(k))
+    const literalCategory = q
+      .toLowerCase()
+      .match(/[a-z-]+/g)
+      ?.find((word) => Object.hasOwn(categories, word))
     const cat = literalCategory ?? (plan?.category === 'any' ? undefined : plan?.category)
+    const category = cat ? categories[cat] : null
     const wheel = /wheelchair|accessible|step.free/i.test(q) || plan?.stepFree
     const max = q.match(
       /(under|below|less than|up to|at most)\s*(?:₹|rs\.?|inr)?\s*([\d,]+(?:\.\d{1,2})?)/i,
     )
+    const statedPrice =
+      q.match(/(?:₹|\brs\.?\s*|\binr\s*)([\d,]+(?:\.\d{1,2})?)/i)?.[1] ??
+      q.match(/([\d,]+(?:\.\d{1,2})?)\s*(?:rupees|rs\b|inr\b)/i)?.[1]
     const budget = max
       ? Math.round(Number(max[2].replaceAll(',', '')) * 100) -
         (/up to|at most/i.test(max[1]) ? 0 : 1)
-      : plan && plan.maxRupees >= 0
-        ? Math.round(plan.maxRupees * 100)
-        : null
+      : statedPrice
+        ? Math.round(Number(statedPrice.replaceAll(',', '')) * 100)
+        : plan && plan.maxRupees >= 0
+          ? Math.round(plan.maxRupees * 100)
+          : null
     const date = localDay(now),
       mid = Date.parse(date + 'T00:00:00+05:30'),
       weekday = new Date(date + 'T12:00Z').getUTCDay()
@@ -199,7 +214,13 @@ function lookup(
       ? 'next_weekend'
       : /weekend/i.test(q)
         ? 'weekend'
-        : plan?.period
+        : /\b(today|tonight)\b/i.test(q)
+          ? 'today'
+          : /\btomorrow\b/i.test(q)
+            ? 'tomorrow'
+            : /\bthis week\b/i.test(q)
+              ? 'week'
+              : plan?.period
     const weekend = period === 'weekend' || period === 'next_weekend'
     const sat =
       mid + ((weekday === 0 ? -1 : 6 - weekday) + (period === 'next_weekend' ? 7 : 0)) * day
@@ -213,20 +234,21 @@ function lookup(
           : period === 'week'
             ? mid + (7 - ((weekday + 6) % 7)) * day
             : null
+    const daily = period === 'today' || period === 'tomorrow'
     const shows = db
       .prepare(
         `SELECT e.*,v.stepFree,v.neighborhood,v.lat,v.lng FROM events e LEFT JOIN venue_details v ON v.name=e.venue WHERE archived=0 AND seatsAvailable>0 AND startsAt>? AND (? IS NULL OR category=? COLLATE NOCASE OR (?='music' AND category='Concert' COLLATE NOCASE)) AND (? IS NULL OR priceCents<=?) AND (?=0 OR stepFree=1) AND startsAt>=? AND (?=0 OR startsAt<?) ORDER BY startsAt,code`,
       )
       .all(
         new Date(now).toISOString(),
-        cat ? categories[cat] : null,
-        cat ? categories[cat] : null,
-        cat ?? null,
+        category,
+        category,
+        category?.toLowerCase() ?? null,
         budget,
         budget,
         Number(Boolean(wheel)),
         new Date(start).toISOString(),
-        Number(end !== null),
+        Number(end !== null && !daily),
         end === null ? null : new Date(end).toISOString(),
       )
     const venues = db.prepare('SELECT name,neighborhood FROM venue_details').all()
@@ -240,6 +262,11 @@ function lookup(
     )
     const literalTerms = q
       .replace(nearbyPhrase, ' ')
+      .replace(
+        /\b(?:today|tonight|tomorrow|week|next|cheapest|lowest|cheap|budget|live|hear|catch(?:ing)?|love|feel|like|could|would|should|take|bring|my|only|got|have|spend|but|if|and|ticket|want|looking|get|happen|happens|on|showing|suggest|recommend|recommendations|tell|do|does|that|go|going|right|now)\b/gi,
+        ' ',
+      )
+      .replace(/(?:['’](?:d|s|ve|re))\b/gi, ' ')
       .replace(
         /\b(which|what|are|there|any|events?|shows?|find|me|happening|upcoming|this|weekend|under|below|less|than|at|most|up|to|wheelchair|accessible|step|free|in|bengaluru|the|some|please|for|can|you|a|an|with|i|see|list|is|tickets?|available|cost|price|rupees|rs|inr)\b/gi,
         ' ',
@@ -280,12 +307,15 @@ function lookup(
                 .includes(w),
             ),
         )
+    const inPeriod = daily ? matched.filter((e) => Date.parse(String(e.startsAt)) < end!) : matched
     const neighborhoods = [
       ...new Set(
-        matched.map((e) => e.neighborhood).filter((s): s is string => typeof s === 'string' && !!s),
+        inPeriod
+          .map((e) => e.neighborhood)
+          .filter((s): s is string => typeof s === 'string' && !!s),
       ),
     ].sort()
-    const ranked = matched
+    const ranked = inPeriod
       .filter(
         (e) =>
           !nearby ||
@@ -301,7 +331,6 @@ function lookup(
       }))
     const byDistance = nearby && !!location
     const cheapest =
-      plan?.order === 'cheapest' &&
       /cheap|budget|afford|lowest|least|less expensive|low.cost|inexpensive|value|save/i.test(q)
     const results = byDistance
       ? ranked.filter((r) => r.km !== null).sort((a, b) => a.km! - b.km!)
@@ -339,7 +368,7 @@ function lookup(
         price +
         '. Try a higher budget or a different neighborhood.'
     }
-    if (plan && !nearby && results.length) {
+    if ((plan || cheapest) && !nearby && results.length) {
       const first = results[0].event
       summary =
         String(first.name) +
@@ -347,6 +376,34 @@ function lookup(
         ' at ' +
         money(Number(first.priceCents)) +
         ' per ticket.'
+    }
+    if (daily) {
+      const kind = category ? category.toLowerCase() + ' events' : 'events'
+      summary = facts.length
+        ? 'Available ' + kind + ' ' + period + ' in Bengaluru.'
+        : 'No bookable ' + kind + ' match your search ' + period + ' in Bengaluru.'
+      if (!facts.length) {
+        const next = matched.find(
+          (e) =>
+            Date.parse(String(e.startsAt)) >= end! &&
+            (!neighborhood || e.neighborhood === neighborhood),
+        )
+        return {
+          summary,
+          facts,
+          nextEvent: next
+            ? {
+                text:
+                  String(next.name) +
+                  ' · ' +
+                  showTime.format(new Date(String(next.startsAt))) +
+                  ' · ' +
+                  money(Number(next.priceCents)),
+                href: '#attendee/event/' + next.id,
+              }
+            : undefined,
+        }
+      }
     }
     if (nearby) {
       if (facts.length) {
@@ -377,7 +434,7 @@ function lookup(
   } else summary = 'Which event, venue, receipt or sales period would you like to look up?'
   return { summary, facts }
 }
-export function assistantRouter(db: DatabaseSync, clock: () => number) {
+export function assistantRouter(db: DatabaseSync, clock: () => number, planQuestion = interpret) {
   const r = Router()
   r.post('/assistant', async (req, res) => {
     const {
@@ -419,7 +476,7 @@ export function assistantRouter(db: DatabaseSync, clock: () => number) {
     if (tool === 'clarify' && requested === 'venue' && /where|arrive/i.test(q)) tool = requested
     if (tool === 'clarify' && requested === 'wallet' && /my|mine/i.test(q)) tool = requested
     if (tool === 'clarify' && requested === 'report' && /turnover|income/i.test(q)) tool = requested
-    const plan = inference === 'ollama' ? await interpret(q) : undefined
+    const plan = inference === 'ollama' ? await planQuestion(q) : undefined
     const explicitDirections =
       tool === 'venue' && /\b(reach|directions|entrance|transit|address)\b/i.test(q)
     if (plan && tool !== 'report' && tool !== 'wallet' && !explicitDirections) tool = plan.tool

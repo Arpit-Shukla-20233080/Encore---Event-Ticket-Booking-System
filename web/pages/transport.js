@@ -2,7 +2,7 @@ import { get, set } from 'idb-keyval'
 import { ZodError } from 'zod'
 import { Router, dispatch } from './router.js'
 import { openDemoStore } from './sqlite.js'
-import { identity, adminOnly } from '../../server/scope.ts'
+import { adminOnly } from '../../server/scope.ts'
 import { eventView } from '../../server/catalog.ts'
 import { eventRouter } from '../../server/events.ts'
 import { bookingRouter } from '../../server/bookings.ts'
@@ -12,13 +12,38 @@ import { studioRouter } from '../../server/studio.ts'
 import { workspaceRouter } from '../../server/workspace.ts'
 import { ticketRouter } from '../../server/tickets.ts'
 import { assistantRouter } from '../../server/assistant.ts'
-import { profileRouter } from '../../server/profile.ts'
+import { accountRoutes } from '../../server/accounts.ts'
+import { authGuard, authRouter } from '../../server/auth.ts'
+import { createToken, digest, hashPassword } from './credentials.js'
 import { HttpError } from '../../server/errors.ts'
 
 const key = 'encore-pages-v1:' + new URL('.', document.baseURI).pathname
-const profiles = new Set(
-  ['guest', 'owner', 'second', 'staff', 'admin'].map((role) => role + '@encore.test'),
-)
+// The first Pages release stored role selections and blank hashes for synthetic accounts.
+async function migrateAccounts(db) {
+  if (db.prepare("SELECT 1 FROM settings WHERE key='pages.accounts.v2'").get()) return false
+  if (db.prepare("SELECT 1 FROM users WHERE passwordHash='' LIMIT 1").get()) {
+    const hash = await hashPassword('EncoreLocal2026!')
+    db.prepare(
+      "UPDATE users SET passwordHash=? WHERE passwordHash='' AND id IN ('demo-guest','demo-owner','demo-second','demo-staff','demo-admin')",
+    ).run(hash)
+  }
+  const prior = db
+    .prepare("SELECT id FROM users WHERE email=(SELECT value FROM settings WHERE key='pages.user')")
+    .get()
+  if (prior) {
+    const token = createToken()
+    db.prepare('INSERT INTO sessions(digest,userId,expiresAt) VALUES(?,?,?)').run(
+      digest(token),
+      prior.id,
+      Date.now() + 7 * 86400000,
+    )
+    db.prepare("INSERT OR REPLACE INTO settings VALUES('pages.token',?)").run(token)
+  }
+  db.exec(
+    "DELETE FROM settings WHERE key='pages.user'; INSERT INTO settings VALUES('pages.accounts.v2','1')",
+  )
+  return true
+}
 
 // Anchor the synthetic season to the visitor's first visit, including sales history.
 function dateSeason(db) {
@@ -39,8 +64,15 @@ function dateSeason(db) {
   db.prepare('UPDATE quotes SET expiresAt=expiresAt+?').run(days * 86400000)
 }
 
-function routes(db) {
+function routes(db, plan) {
   const router = Router()
+  const clock = Date.now
+  router.use('/auth', authRouter(db, clock))
+  router.use(
+    '',
+    accountRoutes(db, clock, (_req, _res, next) => next()),
+  )
+  router.use(authGuard(db, clock))
   router.get('/admin/events', adminOnly, (_req, res) =>
     res.json(
       db
@@ -49,49 +81,39 @@ function routes(db) {
         .map(eventView),
     ),
   )
-  const clock = Date.now
+  router.use(
+    '',
+    assistantRouter(db, clock, async () => plan),
+  )
   router.use('/workspace', workspaceRouter(db, clock))
   router.use('', ticketRouter(db, clock))
   router.use('/events', eventRouter(db, clock))
-  for (const group of [
-    bookingRouter,
-    commerceRouter,
-    discoveryRouter,
-    studioRouter,
-    assistantRouter,
-  ]) {
+  for (const group of [bookingRouter, commerceRouter, discoveryRouter, studioRouter]) {
     router.use('', group(db, clock))
   }
-  router.use(
-    '',
-    profileRouter(db, (_req, _res, next) => next()),
-  )
   return router
 }
 
-async function request(db, url, options) {
-  if (url.pathname === '/auth/login' && options.method === 'POST') {
-    const { email } = JSON.parse(options.body)
-    if (!profiles.has(email)) throw new HttpError(400, 'ROLE', 'Choose a demo role.')
-    db.prepare("INSERT OR REPLACE INTO settings VALUES('pages.user',?)").run(email)
-  }
-  if (url.pathname === '/auth/logout' && options.method === 'POST') {
-    db.exec("DELETE FROM settings WHERE key='pages.user'")
-    return new Response(null, { status: 204 })
-  }
-  const row = db
-    .prepare(
-      "SELECT id,name,email,role FROM users WHERE email=(SELECT value FROM settings WHERE key='pages.user')",
-    )
-    .get()
-  if (!row) throw new HttpError(401, 'LOGIN', 'Choose a demo role to continue.')
-  const user = identity(db, row)
-  if (['/auth/me', '/auth/login'].includes(url.pathname)) return Response.json({ user })
-  return dispatch(routes(db), url, options, user)
+async function request(db, url, options, plan) {
+  const prior = db.prepare("SELECT value FROM settings WHERE key='pages.token'").get()?.value
+  const session = { token: prior }
+  const response = await dispatch(routes(db, plan), url, options, session)
+  if (prior !== session.token)
+    db.prepare("INSERT OR REPLACE INTO settings VALUES('pages.token',?)").run(session.token)
+  return response
 }
 
 export async function demoFetch(path, options = {}) {
-  if (path === '/config') return Response.json({ demo: true, model: false, ollama: null })
+  if (path === '/config')
+    return Response.json({ demo: true, model: true, ollama: null, browserModel: true })
+  let plan
+  if (path === '/assistant' && options.body) {
+    const input = JSON.parse(options.body)
+    if (input.inference === 'ollama') {
+      const { planQuestion } = await import('./qwen')
+      plan = await planQuestion(input.question)
+    }
+  }
   return navigator.locks.request(key, async () => {
     let bytes = await get(key)
     const firstVisit = !bytes
@@ -102,14 +124,15 @@ export async function demoFetch(path, options = {}) {
     }
     const db = await openDemoStore(bytes)
     try {
-      if (firstVisit) {
-        dateSeason(db)
+      const migrated = await migrateAccounts(db)
+      if (firstVisit) dateSeason(db)
+      if (firstVisit || migrated) {
         await set(key, db.export())
         db.exec('PRAGMA foreign_keys=ON')
       }
       let response
       try {
-        response = await request(db, new URL(path, location.origin), options)
+        response = await request(db, new URL(path, location.origin), options, plan)
       } catch (error) {
         if (!(error instanceof HttpError || error instanceof ZodError)) throw error
         response = Response.json(

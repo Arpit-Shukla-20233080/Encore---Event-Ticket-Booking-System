@@ -1,5 +1,5 @@
-import { Router } from 'express'
-import { createHash, randomBytes } from 'node:crypto'
+import { Router, type RequestHandler } from 'express'
+import { createToken, digest } from './credentials.ts'
 import { rateLimit } from 'express-rate-limit'
 import type { DatabaseSync } from 'node:sqlite'
 import { z } from 'zod'
@@ -7,9 +7,22 @@ import { authGuard, hashPassword, matches } from './auth.ts'
 import { transaction } from './transaction.ts'
 import { profileRouter } from './profile.ts'
 import { HttpError } from './errors.ts'
-const digest = (s: string) => createHash('sha256').update(s).digest('hex')
 const password = z.string().min(10).max(128)
+const loopback: RequestHandler = (req, _res, next) => {
+  if (!['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress ?? ''))
+    throw new HttpError(403, 'LOCAL_ONLY', 'Local demo mailbox only.')
+  next()
+}
+
 export function accounts(db: DatabaseSync, clock: () => number, demo: boolean) {
+  return accountRoutes(
+    db,
+    clock,
+    demo && process.env.NODE_ENV !== 'production' ? loopback : undefined,
+  )
+}
+
+export function accountRoutes(db: DatabaseSync, clock: () => number, mailbox?: RequestHandler) {
   const r = Router()
   const guard = authGuard(db, clock)
   const throttle = rateLimit({
@@ -19,7 +32,7 @@ export function accounts(db: DatabaseSync, clock: () => number, demo: boolean) {
     legacyHeaders: false,
   })
   function issue(id: string, purpose: string) {
-    const token = randomBytes(32).toString('base64url')
+    const token = createToken()
     db.prepare('DELETE FROM account_links WHERE expires<=? OR (userId=? AND purpose=?)').run(
       clock(),
       id,
@@ -33,13 +46,8 @@ export function accounts(db: DatabaseSync, clock: () => number, demo: boolean) {
     )
     db.prepare('INSERT INTO demo_mail VALUES(?,?)').run(digest(token), token)
   }
-  if (demo && process.env.NODE_ENV !== 'production') {
-    r.use(['/account', '/me/verify'], (req, _res, next) => {
-      if (!['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress ?? ''))
-        throw new HttpError(403, 'LOCAL_ONLY', 'Local demo mailbox only.')
-      next()
-    })
-    r.get('/account/mailbox', (_req, res) =>
+  if (mailbox) {
+    r.get('/account/mailbox', mailbox, (_req, res) =>
       res.json(
         db
           .prepare(
@@ -48,17 +56,17 @@ export function accounts(db: DatabaseSync, clock: () => number, demo: boolean) {
           .all(clock()),
       ),
     )
-    r.post('/me/verify', guard, throttle, (_req, res) => {
+    r.post('/me/verify', mailbox, guard, throttle, (_req, res) => {
       transaction(db, () => issue(res.locals.user.id, 'verify'))
       res.sendStatus(204)
     })
-    r.post('/account/recover', throttle, (req, res) => {
+    r.post('/account/recover', mailbox, throttle, (req, res) => {
       const email = z.email().toLowerCase().parse(req.body.email)
       const user = db.prepare('SELECT id FROM users WHERE email=?').get(email)
       if (user) transaction(db, () => issue(String(user.id), 'reset'))
       res.sendStatus(204)
     })
-    r.post('/account/consume', throttle, async (req, res) => {
+    r.post('/account/consume', mailbox, throttle, async (req, res) => {
       const body = z
         .object({ token: z.string().max(128), password: password.optional() })
         .parse(req.body)

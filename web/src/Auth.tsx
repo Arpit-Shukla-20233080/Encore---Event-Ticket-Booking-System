@@ -84,111 +84,101 @@ export default function Auth({
           </section>
         )}
         <div className="auth-form">
-          {import.meta.env.MODE === 'pages' ? (
-            <>
-              <h2>Try Encore</h2>
-              <p>
-                Choose a demo role. Bookings and changes are saved in this browser. All payments are
-                simulated.
-              </p>
-              {(error || notice) && <ErrorNote>{error || notice}</ErrorNote>}
-            </>
+          {import.meta.env.MODE === 'pages' && (
+            <p>
+              Demo accounts and tickets stay in this browser. Use fictional details and a demo
+              password.
+            </p>
+          )}
+          {!studio && (
+            <span className="section-kicker">
+              <i />
+              {register ? 'MEMBERSHIP' : 'BOX OFFICE'}
+            </span>
+          )}
+          {studio ? (
+            <h1>Sign in to Organizer Studio</h1>
           ) : (
-            <>
-              {!studio && (
-                <span className="section-kicker">
-                  <i />
-                  {register ? 'MEMBERSHIP' : 'BOX OFFICE'}
-                </span>
-              )}
-              {studio ? (
-                <h1>Sign in to Organizer Studio</h1>
-              ) : (
-                <h2>{register ? 'Create an account' : 'Welcome back.'}</h2>
-              )}
-              <p>
-                {register
-                  ? 'Your tickets and bookings, all in one place.'
-                  : studio
-                    ? 'Use your work account to open your organization’s workspace.'
-                    : 'Sign in to discover events and manage your tickets.'}
-              </p>
-              <form onSubmit={form} key={String(register)}>
-                {register && (
-                  <label>
-                    Full name
-                    <input name="name" autoComplete="name" maxLength={80} required />
-                  </label>
-                )}
-                <label>
-                  Email address
-                  <input
-                    name="email"
-                    type="email"
-                    placeholder="you@example.com"
-                    autoComplete="email"
-                    maxLength={254}
-                    required
-                  />
-                </label>
-                <label>
-                  Password
-                  <div className="password">
-                    <input
-                      name="password"
-                      type={visible ? 'text' : 'password'}
-                      placeholder={register ? 'At least 10 characters' : 'Enter your password'}
-                      autoComplete={register ? 'new-password' : 'current-password'}
-                      minLength={register ? 10 : 1}
-                      maxLength={128}
-                      required
-                    />
-                    <button
-                      type="button"
-                      className="icon-button"
-                      aria-label={visible ? 'Hide password' : 'Show password'}
-                      onClick={() => setVisible(!visible)}
-                    >
-                      {visible ? <EyeOff size={17} /> : <Eye size={17} />}
-                    </button>
-                  </div>
-                </label>
-                {(error || notice) && <ErrorNote>{error || notice}</ErrorNote>}
-                <button className="btn primary" disabled={!!busy}>
-                  {busy === 'login' || busy === 'register'
-                    ? 'Please wait…'
-                    : register
-                      ? 'Create account'
-                      : 'Sign in'}
-                  <ArrowRight size={17} />
+            <h2>{register ? 'Create an account' : 'Welcome back.'}</h2>
+          )}
+          <p>
+            {register
+              ? 'Your tickets and bookings, all in one place.'
+              : studio
+                ? 'Use your work account to open your organization’s workspace.'
+                : 'Sign in to discover events and manage your tickets.'}
+          </p>
+          <form onSubmit={form} key={String(register)}>
+            {register && (
+              <label>
+                Full name
+                <input name="name" autoComplete="name" maxLength={80} required />
+              </label>
+            )}
+            <label>
+              Email address
+              <input
+                name="email"
+                type="email"
+                placeholder="you@example.com"
+                autoComplete="email"
+                maxLength={254}
+                required
+              />
+            </label>
+            <label>
+              Password
+              <div className="password">
+                <input
+                  name="password"
+                  type={visible ? 'text' : 'password'}
+                  placeholder={register ? 'At least 10 characters' : 'Enter your password'}
+                  autoComplete={register ? 'new-password' : 'current-password'}
+                  minLength={register ? 10 : 1}
+                  maxLength={128}
+                  required
+                />
+                <button
+                  type="button"
+                  className="icon-button"
+                  aria-label={visible ? 'Hide password' : 'Show password'}
+                  onClick={() => setVisible(!visible)}
+                >
+                  {visible ? <EyeOff size={17} /> : <Eye size={17} />}
                 </button>
-              </form>
-              {!studio && (
-                <p className="auth-switch">
-                  {register ? 'Already have an account?' : 'New to Encore?'}{' '}
-                  <button
-                    disabled={!!busy}
-                    onClick={() => {
-                      setRegister(!register)
-                      setError('')
-                    }}
-                  >
-                    {register ? 'Sign in' : 'Create an account'}
-                  </button>
-                </p>
-              )}
-              <a
-                className="entry-switch text-link"
-                href={studio ? '#attendee/discover' : '#organizer'}
+              </div>
+            </label>
+            {(error || notice) && <ErrorNote>{error || notice}</ErrorNote>}
+            <button className="btn primary" disabled={!!busy}>
+              {busy === 'login' || busy === 'register'
+                ? 'Please wait…'
+                : register
+                  ? 'Create account'
+                  : 'Sign in'}
+              <ArrowRight size={17} />
+            </button>
+          </form>
+          {!studio && (
+            <p className="auth-switch">
+              {register ? 'Already have an account?' : 'New to Encore?'}{' '}
+              <button
+                disabled={!!busy}
+                onClick={() => {
+                  setRegister(!register)
+                  setError('')
+                }}
               >
-                {studio ? 'Attendee sign-in' : 'Organizer sign-in'} <ArrowUpRight size={14} />
-              </a>
-              {demo && (
-                <a className="text-link" href={studio ? '#organizer/recover' : '#recover'}>
-                  Recover account
-                </a>
-              )}
-            </>
+                {register ? 'Sign in' : 'Create an account'}
+              </button>
+            </p>
+          )}
+          <a className="entry-switch text-link" href={studio ? '#attendee/discover' : '#organizer'}>
+            {studio ? 'Attendee sign-in' : 'Organizer sign-in'} <ArrowUpRight size={14} />
+          </a>
+          {demo && (
+            <a className="text-link" href={studio ? '#organizer/recover' : '#recover'}>
+              Recover account
+            </a>
           )}
           {demo && (
             <div className="demo-panel">
