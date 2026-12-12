@@ -1,8 +1,8 @@
 # Verification report
 
-**18 API and persistence tests passed. 6 browser tests passed.**
+**19 API and persistence tests passed. 6 browser tests passed.**
 
-Recorded 2026-12-12T09:11:37.172Z at source revision `fb7c82a`. The production build and TypeScript check completed before these suites.
+Recorded 2026-12-12T09:20:31.713Z at source revision `93f3eb8`. The production build and TypeScript check completed before these suites.
 
 | Environment | Value |
 | --- | --- |
@@ -23,8 +23,9 @@ Coverage measures the server modules loaded by the Node test suite. Browser cove
 | catalog.ts | 100.00% | 100.00% | 100.00% |
 | errors.ts | 100.00% | 100.00% | 100.00% |
 | events.ts | 100.00% | 95.83% | 100.00% |
+| frontend.ts | 100.00% | 100.00% | 100.00% |
 | store.ts | 100.00% | 100.00% | 100.00% |
-| all files | 98.64% | 95.57% | 98.31% |
+| all files | 98.67% | 95.71% | 98.36% |
 
 ## API and persistence
 
@@ -48,6 +49,7 @@ Coverage measures the server modules loaded by the Node test suite. Browser cove
 | Pass | search combines literal case-insensitive text, category, inclusive date and price limits |
 | Pass | inventory rejects malformed event fields and invalid seat additions without mutation |
 | Pass | a sold-out free event remains discoverable and can be restocked |
+| Pass | a built SPA serves deep links under a hidden checkout directory and missing assets return 404 |
 
 ## Browser journeys
 
