@@ -21,6 +21,55 @@ const showTime = new Intl.DateTimeFormat('en-IN', {
 })
 const money = (paise: number) =>
   '₹' + (paise / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 })
+const priceWords: Record<string, number> = {
+  one: 1,
+  two: 2,
+  three: 3,
+  four: 4,
+  five: 5,
+  six: 6,
+  seven: 7,
+  eight: 8,
+  nine: 9,
+  ten: 10,
+  eleven: 11,
+  twelve: 12,
+  thirteen: 13,
+  fourteen: 14,
+  fifteen: 15,
+  sixteen: 16,
+  seventeen: 17,
+  eighteen: 18,
+  nineteen: 19,
+  twenty: 20,
+  thirty: 30,
+  forty: 40,
+  fifty: 50,
+  sixty: 60,
+  seventy: 70,
+  eighty: 80,
+  ninety: 90,
+}
+const numberWord =
+  '(?:' + [...Object.keys(priceWords), 'hundred', 'thousand', 'lakh'].join('|') + ')'
+const rupeeAmount = new RegExp(
+  '\\b' + numberWord + '(?:(?:[ -]+and)?[ -]+' + numberWord + ')*(?=\\s+rupees?\\b)',
+  'gi',
+)
+function numericRupees(text: string) {
+  return text.replace(rupeeAmount, (amount) => {
+    let total = 0,
+      part = 0
+    for (const word of amount.toLowerCase().split(/[ -]+/)) {
+      if (word === 'hundred') part = (part || 1) * 100
+      else if (word === 'thousand' || word === 'lakh') {
+        total += (part || 1) * (word === 'thousand' ? 1000 : 100000)
+        part = 0
+      } else part += priceWords[word] ?? 0
+    }
+    return String(total + part)
+  })
+}
 const categories: Record<string, string> = {
   comedy: 'Comedy',
   concert: 'Concert',
@@ -184,6 +233,7 @@ function lookup(
         ? 'For ' + v.name + ', the nearby transit stop is ' + v.transit + '.'
         : String(v.name) + ' is at ' + v.address + '.'
   } else if (tool === 'catalog') {
+    q = numericRupees(q)
     const nearby = nearbyPhrase.test(q)
     const literalCategory = q
       .toLowerCase()

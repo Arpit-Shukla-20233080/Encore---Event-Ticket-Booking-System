@@ -30,4 +30,18 @@ test('nearby music includes concerts and ranks available shows before limiting t
   assert.equal((await ask({ location: { latitude: 91, longitude: 0 } })).status, 400)
   const cheap = (await ask({ question: 'music events near me under ₹100' })).data
   assert.equal(cheap.facts.length, 0)
+  const add = f.db.prepare(
+    "INSERT INTO events(id,code,name,venue,category,startsAt,priceCents,seatsAvailable) VALUES(?,?,?,'Windmills, Whitefield','Music','2030-01-08T12:00:00.000Z',?,2)",
+  )
+  add.run('evening', 'EVENING', 'Evening Jazz', 60000)
+  add.run('limit', 'LIMIT', 'At the budget limit', 70000)
+  const spoken = await ask({
+    question: 'What music is on in Whitefield for under seven hundred rupees?',
+  })
+  const numeric = await ask({ question: 'What music is on in Whitefield for under 700 rupees?' })
+  assert.deepEqual(spoken.data.facts, numeric.data.facts)
+  assert.deepEqual(
+    spoken.data.facts.map((event: { title: string }) => event.title),
+    ['Evening Jazz'],
+  )
 })

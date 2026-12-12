@@ -1,4 +1,5 @@
 import { get, set } from 'idb-keyval'
+import { pagesChanges } from '../src/pagesChanges'
 import { ZodError } from 'zod'
 import { Router, dispatch } from './router.js'
 import { openDemoStore } from './sqlite.js'
@@ -140,7 +141,13 @@ export async function demoFetch(path, options = {}) {
           { status: error.status || 400 },
         )
       }
-      if (options.method && options.method !== 'GET') await set(key, db.export())
+      if (options.method && options.method !== 'GET') {
+        const changed = db.prepare('SELECT total_changes() AS count').get().count > 0
+        if (changed) {
+          await set(key, db.export())
+          pagesChanges?.postMessage('updated')
+        }
+      }
       return response
     } finally {
       db.close()
