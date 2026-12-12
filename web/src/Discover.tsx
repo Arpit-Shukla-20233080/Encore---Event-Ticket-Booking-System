@@ -1,3 +1,6 @@
+import EventCard from './EventCard'
+import { Trending } from './Library'
+import type { Feed } from '../../shared/contracts'
 import { useEffect, useState, type FormEvent } from 'react'
 import {
   ArrowRight,
@@ -15,7 +18,7 @@ import {
   Flag,
   Palette,
 } from 'lucide-react'
-import { currency, dateLabel, timeLabel, unavailable, type Show } from './api'
+import { dateLabel, unavailable, type Show } from './api'
 import { Empty, Modal, Poster, Retry, useRemote } from './ui'
 const categoryIcons: Record<string, typeof Music2> = {
   Music: Music2,
@@ -183,48 +186,6 @@ function Feature({ show, now, book }: { show: Show; now: number; book: (s: Show)
   )
 }
 
-function EventCard({ show, now, book }: { show: Show; now: number; book: (s: Show) => void }) {
-  const blocked = unavailable(show, now)
-  return (
-    <article className="event-card">
-      <div className="card-art">
-        <Poster show={show} />
-        <span className="date-stamp">
-          <small>{dateLabel(show.startsAt, { month: 'short' })}</small>
-          <strong>{dateLabel(show.startsAt, { day: '2-digit' })}</strong>
-        </span>
-      </div>
-      <div className="card-body">
-        <div className="category-label">
-          <i className={'cat-dot cat-' + show.category.toLowerCase()} />
-          {show.category}
-        </div>
-        <h3>{show.name}</h3>
-        <div className="card-details">
-          <span>
-            <MapPin />
-            {show.venue}
-          </span>
-          <span>
-            <CalendarDays />
-            {dateLabel(show.startsAt)} · {timeLabel(show.startsAt)} IST
-          </span>
-        </div>
-        <div className="card-bottom">
-          <strong>
-            {show.ticketPrice ? currency(show.ticketPrice) : 'Free'}
-            <small> / ticket</small>
-          </strong>
-          <button className="book-link" disabled={!!blocked} onClick={() => book(show)}>
-            {blocked || 'Book tickets'}
-            {!blocked && <ArrowUpRight size={15} />}
-          </button>
-        </div>
-      </div>
-    </article>
-  )
-}
-
 export default function Discover({
   catalog,
   revision,
@@ -261,6 +222,7 @@ export default function Discover({
             : value,
       )
   }
+  const feed = useRemote<Feed>('/discovery', revision)
   const result = useRemote<Show[]>('/events/search?' + params, revision)
   const featured = catalog.find((e) => e.code === 'GLOW-04') ?? catalog[0]
   const count = Object.values(filters).filter(Boolean).length
@@ -275,6 +237,7 @@ export default function Discover({
   return (
     <main id="main" className="wrap discover">
       {featured && <Feature show={featured} now={now} book={book} />}
+      {feed.data && <Trending feed={feed.data} book={book} now={now} />}
       <section className="catalog-section">
         <div className="catalog-heading">
           <div>
@@ -333,7 +296,14 @@ export default function Discover({
           ) : result.data?.length ? (
             <div className="event-grid">
               {result.data.map((s) => (
-                <EventCard key={s.id} show={s} now={now} book={book} />
+                <EventCard
+                  key={s.id}
+                  show={s}
+                  now={now}
+                  book={book}
+                  saved={feed.data?.saved.includes(s.id) ?? false}
+                  onSaved={retry}
+                />
               ))}
             </div>
           ) : result.loading ? (

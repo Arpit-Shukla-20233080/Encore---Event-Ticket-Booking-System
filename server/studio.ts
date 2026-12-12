@@ -27,12 +27,21 @@ export function studioRouter(db: DatabaseSync, clock: () => number) {
         address: field,
         arrival: field,
         accessibility: field,
+        createOnly: z.boolean().optional(),
       })
       .parse(req.body)
-    db.prepare(
-      `INSERT INTO venues VALUES(?,?,?,?) ON CONFLICT(name) DO UPDATE SET
-    address=excluded.address,arrival=excluded.arrival,accessibility=excluded.accessibility`,
-    ).run(v.name, v.address, v.arrival, v.accessibility)
+    const conflict = v.createOnly
+      ? 'DO NOTHING'
+      : 'DO UPDATE SET address=excluded.address,arrival=excluded.arrival,accessibility=excluded.accessibility'
+    const changed = db
+      .prepare('INSERT INTO venues VALUES(?,?,?,?) ON CONFLICT(name) ' + conflict)
+      .run(v.name, v.address, v.arrival, v.accessibility)
+    if (!changed.changes)
+      throw new HttpError(
+        409,
+        'VENUE_EXISTS',
+        'This venue already has a guide. Open it to edit the details.',
+      )
     res.json(v)
   })
   r.get('/admin/guests', adminOnly, (req, res) => {
@@ -65,7 +74,9 @@ export function studioRouter(db: DatabaseSync, clock: () => number) {
     })
     res.json({ admittedAt })
   })
-  r.get('/admin/overview', adminOnly, (_req, res) => {
+  r.get('/admin/overview', adminOnly, (req, res) => {
+    const period = z.enum(['current', 'previous']).default('current').parse(req.query.period)
+    const offset = period === 'previous' ? 7 : 0
     const now = clock(),
       instant = new Date(now).toISOString()
     const totals = db
@@ -89,11 +100,14 @@ export function studioRouter(db: DatabaseSync, clock: () => number) {
     const series = db
       .prepare(
         `SELECT date(b.bookedAt,'+330 minutes') AS day,sum(coalesce(p.amountCents,b.totalCents))/100.0 AS value
-   FROM bookings b LEFT JOIN payments p ON p.bookingId=b.id WHERE b.status='confirmed' AND b.bookedAt>=? GROUP BY day`,
+   FROM bookings b LEFT JOIN payments p ON p.bookingId=b.id WHERE b.status='confirmed' AND b.bookedAt>=? AND b.bookedAt<? GROUP BY day`,
       )
-      .all(new Date(day(6) + 'T00:00:00+05:30').toISOString())
+      .all(
+        new Date(day(6 + offset) + 'T00:00:00+05:30').toISOString(),
+        new Date(day(offset - 1) + 'T00:00:00+05:30').toISOString(),
+      )
     const days = Array.from({ length: 7 }, (_, i) => {
-      const d = day(6 - i)
+      const d = day(6 + offset - i)
       return { day: d, value: Number(series.find((row) => row.day === d)?.value ?? 0) }
     })
     res.json({ ...totals, upcoming, performance, days } as Overview)

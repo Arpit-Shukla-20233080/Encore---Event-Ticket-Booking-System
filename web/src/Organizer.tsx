@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { Pencil, Plus, Trash2, TicketPlus } from 'lucide-react'
 import { api, currency, dateLabel, send, message, type Show } from './api'
 import { Empty, ErrorNote, Modal, Retry, useRemote } from './ui'
+import type { Venue } from '../../shared/contracts'
 type Action = { type: 'create' } | { type: 'edit' | 'seats' | 'delete'; event: Show }
 function editTime(iso: string) {
   return new Date(Date.parse(iso) + 330 * 60_000).toISOString().slice(0, 16)
@@ -17,6 +18,7 @@ function Editor({
   saved: () => void
 }) {
   const event = action.type === 'create' ? undefined : action.event
+  const venues = useRemote<Venue[]>('/venues', 0)
   const [busy, setBusy] = useState(false),
     [error, setError] = useState('')
   const heading = {
@@ -118,7 +120,18 @@ function Editor({
             </div>
             <label>
               Venue
-              <input name="venue" defaultValue={event?.venue} maxLength={120} required />
+              <input
+                name="venue"
+                list="known-venues"
+                defaultValue={event?.venue}
+                maxLength={120}
+                required
+              />
+              <datalist id="known-venues">
+                {venues.data?.map((v) => (
+                  <option key={v.name} value={v.name} />
+                ))}
+              </datalist>
             </label>
             <label>
               Start time (IST)
@@ -188,7 +201,7 @@ export default function Organizer({
     refresh()
   }
   return (
-    <main id="main" className="wrap subpage">
+    <section>
       <div className="page-title heading-row">
         <div>
           <span className="section-kicker">
@@ -196,7 +209,7 @@ export default function Organizer({
             BOX OFFICE
           </span>
           <h1>
-            Organizer<span>.</span>
+            Event inventory<span>.</span>
           </h1>
         </div>
         <button className="btn primary" onClick={() => setAction({ type: 'create' })}>
@@ -274,6 +287,6 @@ export default function Organizer({
           }}
         />
       )}
-    </main>
+    </section>
   )
 }

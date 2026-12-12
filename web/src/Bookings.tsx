@@ -1,199 +1,7 @@
-import { useRef, useState } from 'react'
-import { ArrowRight, ArrowUpRight, Check, Minus, Plus, Ticket } from 'lucide-react'
-import {
-  api,
-  ApiError,
-  currency,
-  dateLabel,
-  timeLabel,
-  message,
-  send,
-  type Show,
-  type Booking,
-  unavailable,
-} from './api'
+import { useState } from 'react'
+import { ArrowUpRight, Check } from 'lucide-react'
+import { currency, dateLabel, timeLabel, message, send, type Booking } from './api'
 import { Modal, Empty, ErrorNote, Retry, useRemote } from './ui'
-
-export function Checkout({
-  event,
-  now,
-  refresh,
-  close,
-  viewBookings,
-}: {
-  event: Show
-  now: number
-  refresh: () => void
-  close: () => void
-  viewBookings: () => void
-}) {
-  const [quantity, setQuantity] = useState('1'),
-    [booking, setBooking] = useState<Booking | null>(null)
-  const [error, setError] = useState(''),
-    [busy, setBusy] = useState(false)
-  const [uncertain, setUncertain] = useState(false)
-  const key = useRef(crypto.randomUUID())
-  const pending = useRef(false)
-  const n = Number(quantity)
-  const valid = Number.isInteger(n) && n >= 1 && n <= event.seatsAvailable
-  const blocked = unavailable(event, now)
-  function change(value: string) {
-    setQuantity(value)
-    key.current = crypto.randomUUID()
-    setError('')
-  }
-  async function confirm() {
-    if (!valid || blocked || pending.current) return
-    pending.current = true
-    setBusy(true)
-    setError('')
-    try {
-      const b = await send<Booking>(
-        '/events/' + event.id + '/book',
-        { tickets: n, expectedUnitPrice: event.ticketPrice },
-        'POST',
-        { 'Idempotency-Key': key.current },
-      )
-      setBooking(b)
-      refresh()
-    } catch (e) {
-      if (!(e instanceof ApiError) || e.status >= 500) {
-        setUncertain(true)
-        setError('The confirmation did not arrive. Check whether your tickets were reserved.')
-      } else setError(message(e))
-      refresh()
-    } finally {
-      pending.current = false
-      setBusy(false)
-    }
-  }
-  async function recover() {
-    setBusy(true)
-    try {
-      setBooking(await api<Booking>('/bookings/checkout/' + key.current))
-      refresh()
-    } catch (e) {
-      if (e instanceof ApiError && e.status === 404) {
-        setUncertain(false)
-        setError('No receipt found. Review your quantity and confirm again.')
-        refresh()
-      } else setError(message(e))
-    } finally {
-      setBusy(false)
-    }
-  }
-  return (
-    <Modal
-      title={
-        booking
-          ? booking.status === 'confirmed'
-            ? 'You’re on the list.'
-            : 'Booking located'
-          : uncertain
-            ? 'Check your booking'
-            : 'Book tickets'
-      }
-      onClose={close}
-      busy={busy}
-    >
-      {booking ? (
-        <div className="success-content">
-          <span className="success-mark">
-            <Check />
-          </span>
-          <h3>{booking.event.name}</h3>
-          <p>
-            {booking.tickets} {booking.tickets === 1 ? 'ticket' : 'tickets'} {booking.status} ·{' '}
-            {currency(booking.totalPrice)}
-          </p>
-          <p className="reference">Booking {booking.id.slice(0, 8).toUpperCase()}</p>
-          <button className="btn primary w-full" onClick={viewBookings}>
-            View my bookings
-            <ArrowRight size={16} />
-          </button>
-        </div>
-      ) : uncertain ? (
-        <div>
-          <ErrorNote>{error}</ErrorNote>
-          <button className="btn primary w-full" disabled={busy} onClick={recover}>
-            Check booking status
-          </button>
-        </div>
-      ) : (
-        <form
-          className="checkout"
-          onSubmit={(e) => {
-            e.preventDefault()
-            void confirm()
-          }}
-        >
-          <div className="mini-ticket">
-            <Ticket size={21} />
-            <div>
-              <strong>{event.name}</strong>
-              <p>{event.venue}</p>
-              <small>
-                {dateLabel(event.startsAt)} · {timeLabel(event.startsAt)} IST
-              </small>
-            </div>
-          </div>
-          <div className="quantity-line">
-            <div>
-              <label htmlFor="tickets">Quantity</label>
-              <small>{event.seatsAvailable} tickets available</small>
-            </div>
-            <div className="stepper">
-              <button
-                type="button"
-                disabled={n <= 1 || busy}
-                aria-label="Remove one ticket"
-                onClick={() => change(String(n - 1))}
-              >
-                <Minus size={16} />
-              </button>
-              <input
-                id="tickets"
-                type="number"
-                required
-                step="1"
-                min="1"
-                max={event.seatsAvailable}
-                value={quantity}
-                onChange={(e) => change(e.target.value)}
-                disabled={busy}
-              />
-              <button
-                type="button"
-                disabled={n >= event.seatsAvailable || busy}
-                aria-label="Add one ticket"
-                onClick={() => change(String(n + 1))}
-              >
-                <Plus size={16} />
-              </button>
-            </div>
-          </div>
-          <div className="receipt">
-            <span>
-              {currency(event.ticketPrice)} × {valid ? n : '—'} tickets
-            </span>
-            <div>
-              <strong>Total</strong>
-              <strong>
-                {valid ? currency((Math.round(event.ticketPrice * 100) * n) / 100) : '—'}
-              </strong>
-            </div>
-          </div>
-          {error && <ErrorNote>{error}</ErrorNote>}
-          <button className="btn primary w-full" disabled={!valid || !!blocked || busy}>
-            {busy ? 'Confirming…' : blocked || 'Confirm booking'}
-            <ArrowRight size={17} />
-          </button>
-          <p className="fine-print">You can cancel this booking until the event starts.</p>
-        </form>
-      )}
-    </Modal>
-  )
-}
 
 export default function Bookings({
   revision,
@@ -259,8 +67,18 @@ export default function Bookings({
                   <span>
                     {b.tickets} {b.tickets === 1 ? 'ticket' : 'tickets'} × {currency(b.unitPrice)}
                   </span>
-                  <strong>{currency(b.totalPrice)}</strong>
+                  <strong>{currency(b.payment?.amount ?? b.totalPrice)}</strong>
                 </div>
+                {b.payment && (
+                  <div className="wallet-payment">
+                    {b.payment.status === 'refunded' ? 'Refunded' : 'Paid'}{' '}
+                    {currency(b.payment.amount)} · Demo {b.payment.instrument.replace('test_', '')}
+                    {b.payment.coupon
+                      ? ' · ' + b.payment.coupon + ' saved ' + currency(b.payment.discount)
+                      : ''}
+                    <small>{b.payment.reference}</small>
+                  </div>
+                )}
                 <small>
                   Booked{' '}
                   {dateLabel(b.bookedAt, { day: 'numeric', month: 'short', year: 'numeric' })} ·{' '}

@@ -90,7 +90,7 @@ const md = [
   '| --- | --- |',
   ...browserCases.map((name) => '| Pass | ' + name + ' |'),
   '',
-  'The accessibility case runs axe WCAG 2.0 and 2.1 A/AA rules on four rendered screens. It also opens checkout by keyboard and checks that Escape returns focus to its trigger. Automated checks cover a subset of accessibility requirements.',
+  'The accessibility case runs axe WCAG 2.0 and 2.1 A/AA rules on sign-in, discovery, ticket selection, payment and the organizer overview. It also opens checkout by keyboard and checks that Escape returns focus to its trigger. Automated checks cover a subset of accessibility requirements.',
   '',
   'Run `npm run report` to replace this report with measurements from your environment.',
   '',

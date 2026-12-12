@@ -1,11 +1,21 @@
 import { useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { ChevronDown, Compass, LogOut, MapPin, SlidersHorizontal, Ticket } from 'lucide-react'
+import {
+  ChevronDown,
+  Compass,
+  LogOut,
+  MapPin,
+  SlidersHorizontal,
+  Sparkles,
+  Ticket,
+} from 'lucide-react'
 import { api, ApiError, message, type Show, type User } from './api'
 import Auth from './Auth'
 import Discover from './Discover'
-import Bookings, { Checkout } from './Bookings'
-import Organizer from './Organizer'
+import Bookings from './Bookings'
+import { Checkout } from './Checkout'
+import Studio from './Studio'
+import Library from './Library'
 import { Brand, Retry, useRemote } from './ui'
 import '@fontsource/dm-sans/latin-400.css'
 import '@fontsource/dm-sans/latin-500.css'
@@ -14,6 +24,7 @@ import '@fontsource/dm-sans/latin-700.css'
 import '@fontsource/barlow-condensed/latin-700.css'
 import '@fontsource/barlow-condensed/latin-800.css'
 import './style.css'
+import './platform.css'
 
 function Dashboard({ user, logout }: { user: User; logout: () => void }) {
   const [revision, setRevision] = useState(0),
@@ -68,9 +79,11 @@ function Dashboard({ user, logout }: { user: User; logout: () => void }) {
   const active =
     page === 'bookings'
       ? 'bookings'
-      : page === 'organizer' && user.role === 'admin'
-        ? 'organizer'
-        : 'discover'
+      : page === 'foryou'
+        ? 'foryou'
+        : (page === 'organizer' || page.startsWith('organizer/')) && user.role === 'admin'
+          ? 'organizer'
+          : 'discover'
   const initials = user.name
     .split(/\s+/)
     .slice(0, 2)
@@ -79,6 +92,7 @@ function Dashboard({ user, logout }: { user: User; logout: () => void }) {
     .toUpperCase()
   const nav = [
     { id: 'discover', name: 'Discover', Icon: Compass },
+    { id: 'foryou', name: 'For you', Icon: Sparkles },
     { id: 'bookings', name: 'My bookings', Icon: Ticket },
     ...(user.role === 'admin'
       ? [{ id: 'organizer', name: 'Organizer', Icon: SlidersHorizontal }]
@@ -157,11 +171,19 @@ function Dashboard({ user, logout }: { user: User; logout: () => void }) {
           discover={() => (location.hash = 'discover')}
         />
       ) : active === 'organizer' ? (
-        <Organizer refresh={refresh} revision={revision} />
+        <Studio refresh={refresh} revision={revision} page={page} />
       ) : catalog.error ? (
         <main id="main" className="wrap subpage">
           <Retry error={catalog.error} retry={refresh} />
         </main>
+      ) : catalog.data && active === 'foryou' ? (
+        <Library
+          catalog={catalog.data}
+          revision={revision}
+          refresh={refresh}
+          book={setSelected}
+          now={now}
+        />
       ) : catalog.data ? (
         <Discover
           catalog={catalog.data}

@@ -39,7 +39,7 @@ export const currency = (value: number) =>
     style: 'currency',
     currency: 'INR',
     maximumFractionDigits: 2,
-    minimumFractionDigits: 0,
+    minimumFractionDigits: Number.isInteger(value) ? 0 : 2,
   }).format(value)
 export const dateLabel = (
   date: string,

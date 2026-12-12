@@ -57,7 +57,8 @@ test('discover, filter, book two tickets and return them through My bookings', a
   await page.getByRole('button', { name: 'Add one ticket' }).click()
   await expect(page.getByRole('dialog')).toContainText('1,500')
   await picture(page, 'checkout')
-  await page.getByRole('button', { name: 'Confirm booking' }).click()
+  await page.getByRole('button', { name: 'Continue to payment' }).click()
+  await page.getByRole('button', { name: /Pay \u20b9/ }).click()
   await expect(page.getByRole('heading', { name: 'You’re on the list.' })).toBeVisible()
   await page.getByRole('button', { name: 'View my bookings' }).click()
   await expect(page.getByRole('heading', { name: 'My bookings' })).toBeVisible()
@@ -71,6 +72,9 @@ test('discover, filter, book two tickets and return them through My bookings', a
 test('organizer creates, edits, replenishes and deletes an event', async ({ page }) => {
   await demo(page, 'organizer')
   await page.getByRole('link', { name: 'Organizer' }).click()
+  await expect(page.getByRole('table')).toBeVisible()
+  await picture(page, 'studio')
+  await page.getByRole('link', { name: 'Event inventory', exact: true }).click()
   await expect(page.getByRole('table')).toBeVisible()
   await picture(page, 'organizer')
   await page.getByRole('button', { name: 'Add event' }).click()
@@ -137,7 +141,8 @@ test('a lost checkout response can be recovered after all available seats were s
     },
     { times: 1 },
   )
-  await page.getByRole('button', { name: 'Confirm booking' }).click()
+  await page.getByRole('button', { name: 'Continue to payment' }).click()
+  await page.getByRole('button', { name: /Pay \u20b9/ }).click()
   await page.getByRole('button', { name: 'Check booking status' }).click()
   await expect(page.getByRole('heading', { name: 'You’re on the list.' })).toBeVisible()
   const mine = await (await page.request.get('/api/bookings/me')).json()

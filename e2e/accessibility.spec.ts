@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test'
 import AxeBuilder from '@axe-core/playwright'
-test('sign-in, keyboard checkout and organizer inventory pass automated WCAG A/AA checks', async ({
+test('sign-in, discovery, keyboard checkout, demo payment and organizer overview pass automated WCAG A/AA checks', async ({
   page,
 }) => {
   async function audit() {
@@ -23,6 +23,9 @@ test('sign-in, keyboard checkout and organizer inventory pass automated WCAG A/A
   await opener.focus()
   await page.keyboard.press('Enter')
   await expect(page.getByRole('dialog')).toBeVisible()
+  await audit()
+  await page.getByRole('button', { name: 'Continue to payment' }).click()
+  await expect(page.getByRole('heading', { name: 'Encore Pay' })).toBeVisible()
   await audit()
   await page.keyboard.press('Escape')
   await expect(opener).toBeFocused()
