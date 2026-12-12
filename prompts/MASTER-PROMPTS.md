@@ -230,7 +230,7 @@ Use three questions to evaluate a quantized model on a CPU laptop. Can it find a
 
 **Implementation answer**
 
-The first implementation used SmolLM2-360M-Instruct in a browser worker. Its first evaluation passed nine of ten cases. An ambiguous question had been routed to the catalog. After fixing that routing, all ten application outcomes passed, including the permission checks. The first model-backed answer took 27.97 seconds on the recorded laptop. The later 3B evaluation appears in entry 30. [Model setup and measurements](../README.md#optional-browser-model) · [Evaluation fixture](../scripts/evaluate.ts)
+The first implementation used SmolLM2-360M-Instruct in a browser worker. Its first evaluation passed nine of ten cases. An ambiguous question had been routed to the catalog. After fixing that routing, all ten application outcomes passed, including the permission checks. The first model-backed answer took 27.97 seconds on the recorded laptop. The later 3B evaluation appears in entry 30. [Model setup and measurements](../docs/technical-guide.md#assistant-runtimes-and-evaluation) · [Evaluation fixture](../scripts/evaluate.ts)
 
 ### 23. Upgrade and restore a populated database
 
@@ -240,7 +240,7 @@ Upgrade an installation that already has bookings. Preserve receipt IDs, purchas
 
 **Implementation answer**
 
-Versioned SQLite migrations run in transactions. The backup and restore commands validate integrity and foreign keys before publishing the destination. The upgrade test starts with an older schema and a real booking, then checks the restored receipt and inventory after reopening the database. [Migrations](../server/migrations.ts) · [Upgrade and restore test](../tests/upgrade.test.ts) · [Recovery commands](../README.md#backup-restore-and-restart)
+Versioned SQLite migrations run in transactions. The backup and restore commands validate integrity and foreign keys before publishing the destination. The upgrade test starts with an older schema and a real booking, then checks the restored receipt and inventory after reopening the database. [Migrations](../server/migrations.ts) · [Upgrade and restore test](../tests/upgrade.test.ts) · [Recovery commands](../docs/technical-guide.md#backup-restore-and-restart)
 
 ### 24. Explain why net collections fell
 
@@ -250,7 +250,7 @@ Let an owner compare two equal-length periods using Bengaluru reporting dates. S
 
 **Implementation answer**
 
-In the untouched District Stage demo, net collections fall from ₹60,950 to ₹33,675 while refunds rise from ₹3,800 to ₹8,650. The owner can select an event and inspect the rows in either period. Payments count on the booking date and refunds on the cancellation date, so the report can explain a refund even when the sale occurred earlier. [Metric definitions](../README.md#reporting-definitions) · [Ledger tests](../tests/workspace.test.ts) · [Report and CSV journey](../e2e/extension.spec.ts)
+In the untouched District Stage demo, net collections fall from ₹60,950 to ₹33,675 while refunds rise from ₹3,800 to ₹8,650. The owner can select an event and inspect the rows in either period. Payments count on the booking date and refunds on the cancellation date, so the report can explain a refund even when the sale occurred earlier. [Metric definitions](../docs/technical-guide.md#reporting-definitions) · [Ledger tests](../tests/workspace.test.ts) · [Report and CSV journey](../e2e/extension.spec.ts)
 
 ### 25. Choose a venue and plan the arrival
 
@@ -260,7 +260,7 @@ Keep the event list and venue map in sync as an attendee filters by date, price,
 
 **Implementation answer**
 
-The Leaflet map uses locally stored coordinates. Selecting a venue highlights its matching listing. The list, address and arrival information remain usable when tiles fail. Location access begins with a user action. The mobile test exercises the fallback with external tiles blocked. [Venue map](../web/src/Map.tsx) · [Mobile fallback test](../e2e/extension.spec.ts) · [Map attribution and network requirements](../README.md#venue-maps)
+The Leaflet map uses locally stored coordinates. Selecting a venue highlights its matching listing. The list, address and arrival information remain usable when tiles fail. Location access begins with a user action. The mobile test exercises the fallback with external tiles blocked. [Venue map](../web/src/Map.tsx) · [Mobile fallback test](../e2e/extension.spec.ts) · [Map attribution and network requirements](../docs/technical-guide.md#venue-maps)
 
 ### 26. Connect the waitlist, calendar and next performance
 
@@ -312,7 +312,7 @@ Inspect the locally installed models and try a roughly 3B instruction model on t
 
 **Implementation answer**
 
-Ask Encore now prefers the installed Ollama `qwen2.5:3b`. Qwen proposes filters and Express validates them before retrieving results. On the CPU-only run, all 13 evaluation cases passed. Warm model-backed answers took 2.31–3.56 seconds, and a concurrent catalog request plus checkout quote took 7 ms combined. [Local model integration](../server/ollama.ts) · [Evaluation cases](../scripts/evaluate.ts) · [Hardware and measured results](../README.md#local-assistant)
+Ask Encore now prefers the installed Ollama `qwen2.5:3b`. Qwen proposes filters and Express validates them before retrieving results. On the CPU-only run, all 13 evaluation cases passed. Warm model-backed answers took 2.31–3.56 seconds, and a concurrent catalog request plus checkout quote took 7 ms combined. [Local model integration](../server/ollama.ts) · [Evaluation cases](../scripts/evaluate.ts) · [Hardware and measured results](../docs/technical-guide.md#assistant-runtimes-and-evaluation)
 
 ### 31. Make the active role clear on every screen
 

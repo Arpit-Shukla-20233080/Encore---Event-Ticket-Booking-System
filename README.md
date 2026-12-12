@@ -1,199 +1,201 @@
 # Encore
 
-Encore is Arpit Shukla’s submission for the **Incubyte Event Ticket Booking System** kata. Attendees discover shows, reserve seats and manage their tickets. Organizers use a separate Studio to manage inventory, admit guests and investigate sales. The React and TypeScript SPA uses HTML5, CSS and Tailwind. Express serves the REST API and stores accounts, stock and bookings in file-backed SQLite.
+Encore is a full-stack event ticketing platform for Bengaluru. An attendee can find a show, pay with a test instrument, and recover the same receipt after a lost connection. An organizer can trace a change in sales from a weekly total down to the bookings and refunds that explain it.
 
-The Bengaluru demo opens with **36 upcoming events, 60 past performances and 12 venues**. Two independent organizations share the catalog and keep their guest lists, promotions, team assignments and sales reports private.
+Built for the **Incubyte Event Ticket Booking System** assessment with React, TypeScript, Express and SQLite. The demo starts with **36 upcoming events, 60 past performances, 12 venues and two independent organizations**.
 
-![Bengaluru event discovery in Encore](docs/screenshots/discover.jpg)
+[Run locally](#run-the-demo) · [Take the tour](#five-minute-walkthrough) · [Architecture](#architecture) · [API](#api) · [Verification](#testing-and-verification) · [Assessment evidence](#assessment-requirements-and-evidence)
 
 ## Run the demo
 
-Use Node.js 24.12 or later in the 24.x line and npm. From the repository root run
+Use **Node.js 24.12 or newer in the 24.x line** and npm. SQLite is built into this Node runtime. The default demo runs with local test payments and works without a model download.
 
 ```sh
-npm ci
-npm run dev
-```
-
-Open **http://127.0.0.1:5173**. The launcher starts Vite and an Express API on port 3001, creates or upgrades `data/encore.sqlite`, and seeds the demo. For the built application, run `npm run build` and launch `npm start` with `ENCORE_DEMO=1`. On PowerShell use `$env:ENCORE_DEMO='1'` in that terminal. Open **http://127.0.0.1:3001**.
-
-All accounts below are fictional. Their local password is `EncoreLocal2026!`. Registration creates an attendee. **Attendee** opens event discovery. **Organizer** opens Organizer Studio as the District Stage owner. The **Organization workspace** selector offers both owners, door staff, and the platform administrator.
-
-Studio has its own sign-in at `/#organizer`, navigation, account settings, and assistant. Its header shows the organization and signed-in role on desktop and mobile. Attendee pages display **Attendee** beside the Encore logo. People with workspace access can use **Switch to attendee view** or **Switch to organizer studio** in the account menu. Each view has a distinct URL, so refresh and browser Back preserve the context. This follows the separation between ticket discovery and event management in Eventbrite. [Attendee experience](https://www.eventbrite.com/help/en-us/articles/783059/) · [Organizer workspace](https://www.eventbrite.com/help/en-us/articles/891439/)
-
-| Account | Email | Access |
-| --- | --- | --- |
-| Attendee | `guest@encore.test` | Own profile, receipts, calendar, saved events and waitlist |
-| District Stage owner | `owner@encore.test` | District Stage inventory, venue guides, assigned staff, promotions, reports and audit history |
-| City Commons owner | `second@encore.test` | Equivalent controls for City Commons |
-| District Stage staff | `staff@encore.test` | Guest lists and check-in for individually assigned events |
-| Platform administrator | `admin@encore.test` | Assessment event CRUD, seat replenishment and platform-wide Studio |
-
-## Assessment requirements and evidence
-
-| Requirement | What a reviewer can verify | Evidence |
-| --- | --- | --- |
-| Persistent REST API and token authentication | Register or sign in, use the returned bearer token, then sign out. The API revokes the session. Booking history survives reopening the SQLite database. | [Route contracts](docs/api.md) · [Authentication tests](tests/auth.test.ts) · [Persistence tests](tests/upgrade.test.ts) |
-| Protected event catalog and admin inventory | Search upcoming shows by name, venue, category, date or price. Sign in as the platform administrator to create, edit, replenish and delete an event. Duplicate codes are rejected on create and update. | [Catalog and inventory tests](tests/events.test.ts) · [Admin browser journey](e2e/journeys.spec.ts) |
-| Booking, pricing and cancellation | Purchase a positive whole number of available tickets before showtime. The receipt stores the buyer, event, quantity, purchase-time total, timestamp and status. Only its buyer can cancel it, once, before showtime. Seats are restored in the same transaction. | [Booking rules](tests/bookings.test.ts) · [Independent final-seat race](tests/durability.test.ts) |
-| Responsive React SPA | Register, filter the lineup, choose a quantity, pay, then cancel from **My bookings**. Sold-out and started shows disable booking. Studio exposes the admin inventory controls. | [Browser journeys](e2e/journeys.spec.ts) · [Keyboard and accessibility checks](e2e/accessibility.spec.ts) · [Final screenshots](docs/screenshots/) |
-| TDD and AI transparency | Inspect the original test-first commits, the measured test report, the AI usage reflection below and the saved conversations. | [Test report](docs/test-report.md) · [Chat history](prompts/) |
-
-To follow one red–green–refactor cycle, inspect `623eab3` for the failing zero-seat test and `992301b` for the passing refactor that separates inventory capacity from purchase quantity. The earlier catalog tests and implementation are `1830ef2` and `8a0ebdd`. For a checkout example, `7ee2c38` reproduces a dropped response after the final seat is sold, `6bb44a7` specifies the receipt lookup and `f882d0c` implements recovery. Use `git show <commit>` to read each diff.
-
-### Five-minute reviewer walkthrough
-
-1. **Discover and arrive.** Choose **Attendee**, search for **The Jazz Assembly**, open **Venue map**, and select Windmills. Open the venue guide for the entrance, nearby transit, address and directions. Pricing, date, category, neighborhood and step-free filters also narrow the pins.
-2. **Pay and recover the receipt.** Choose two tickets, apply **ENCORE10**, and continue to Encore Pay. The ₹1,500 subtotal becomes ₹1,350. Select **Decline test card**, press **Pay**, and approve locally. Retry with **Net banking** or **UPI**. Open **My bookings**, compare the payment reference, and download **Add to calendar**. Ask **What did I pay after the coupon?** and follow the receipt link.
-3. **Investigate the decline.** Sign out from the initials menu. Choose **District Stage · Owner**. The dashboard compares seven Bengaluru dates with the preceding seven. On an untouched reference season, the owner sees ₹33,675 net against ₹60,950 previously. Refunds increased from ₹3,800 to ₹8,650. Activity from the attendee walkthrough can change these figures.
-4. **Trace the change.** Find **The Last Postcard · City After Dark at JP Nagar** in the event contribution table. Select it and compare current and previous rows under **Net collections** or **Refunds**. Export the filtered CSV. **Last six months** broadens the investigation. The signed-in owner can also ask **Why were net sales lower this week?**
-5. **Check the permission boundary.** Open **Organization and team** to inspect staff assignments. Sign in as **City Commons · Owner** and compare the event selector. **District Stage · Door staff** opens directly on assigned guests. The API checks membership and assignment independently on every request. [Scoped API and ledger tests](tests/workspace.test.ts)
-
-| Encore Pay | Refund drill-down |
-| --- | --- |
-| ![Test checkout for a discounted order](docs/screenshots/gateway.jpg) | ![Event contribution and refund transaction rows](docs/screenshots/sales-report.jpg) |
-
-[Venue map](docs/screenshots/venue-map.jpg) · [Ticket wallet](docs/screenshots/bookings.jpg) · [Mobile discovery](docs/screenshots/discover-mobile.jpg) · [Guest list](docs/screenshots/guest-list.jpg) · [Inventory](docs/screenshots/organizer.jpg)
-
-## Seed, identity and durable storage
-
-The first seed anchors dates to the current Bengaluru day. Set `ENCORE_REFERENCE_DATE=YYYY-MM-DD` before `npm run seed` to reproduce a season in a new database. The reference controls seed records. Live booking cutoffs use the server clock. The evaluation uses a fixed clock as well. Reruns use transactionally stored markers, so edited inventory, archived shows, attendee purchases and later activity survive. A fresh seed produces 2,310 bookings, including 2,298 simulated payments, 198 cancellations and 1,410 party admissions. Historic concert orders cluster near showtime, comedy sells out early, and Indigo Print Room workshops frequently use their event-specific promotion.
-
-The assessment routes retain their original authorization and response contracts. Separate `/api/workspace` routes let an owner manage one organization. The cookie and bearer token resolve to the same server identity. Workspace reads use that identity and never take an organization from a client or a model. Event changes, team assignments, admissions, venue edits and promotion changes are audited. The public organization profile exposes its display name, description and contact channel. The attendee’s optional contact number, language, interests, budget and communication choice are available through their own profile. [API reference](docs/api.md)
-
-Local demo mode requires a loopback listener. **Edit profile** sends an email-verification link. **Recover account** on the sign-in screen sends a reset link. The **Development mailbox** displays local demo mail and is shared by whoever controls that local demo. Links expire after 15 minutes and can be consumed once. A reset revokes all sessions. A signed-in password change revokes other sessions. Sessions expire after seven days and sign-out revokes the active session. Hosted email delivery requires a separate implementation.
-
-SQLite enables foreign keys and WAL. `PRAGMA user_version` tracks transactional upgrades. Version 1 adds organizations, memberships, assignments, profiles, venue coordinates, payment attempts, refund dates, waitlists, drafts and auditing. Version 2 converts saved budgets to integer paise. Receipt columns ending in `Cents` are the original schema’s names for integer INR paise. API ticket prices and charges use rupees. The reporting API exposes integer paise. Owner/date, sale-date, refund-date, coupon and waitlist-event indexes support the wallet, period report, redemption and release queries. Reporting reads both periods in one SQLite snapshot.
-
-### Backup, restore and restart
-
-```sh
-npm run db -- backup data/encore.sqlite backups/encore.sqlite
-npm run db -- restore backups/encore.sqlite data/encore-restored.sqlite
-```
-
-Each command creates a new destination from a consistent SQLite snapshot, checks integrity and foreign keys, and publishes the validated file. Choose an unused destination path. To use the restored database, stop the server and set `DATABASE_PATH` to the restored file before restarting it. Opening an older database applies migrations automatically. Existing booking IDs, receipt amounts, inventory and retry keys survive. Refunds from older installations can lack a posting date. The report lists those references separately so a reviewer can reconcile the missing dates. [Upgrade and populated restore test](tests/upgrade.test.ts)
-
-For a non-demo deployment, use a fresh persistent volume, HTTPS, `NODE_ENV=production` and a suitable `HOST` and `PORT`. Set `ADMIN_EMAIL` and `ADMIN_PASSWORD` and run `npm run seed -- --admin` to provision a platform admin. Production refuses a demo-seeded database. The deployment assumes one database host.
-
-## Checkout and connected journeys
-
-The quote binds the buyer, event, quantity, price and coupon for up to 15 minutes, capped at showtime. Payment approval rechecks the quote, inventory and lifetime coupon allowance in a write transaction. A unique buyer/retry key and a unique settled quote preserve one receipt. The browser saves pending checkout details in that tab before submitting. A lost response or reload looks up the receipt using the signed-in buyer and the original key.
-
-| Test action | Expected result |
-| --- | --- |
-| Approve a test card, UPI or net-banking order | One payment, reference and stock debit |
-| Approve the decline instrument | Bank decline, then retry on another instrument |
-| Approve the timeout instrument | Timeout is recorded, the quote remains available until expiry |
-| Choose **Cancel authorization** at the local approval screen | Cancellation is recorded and checkout returns to the method selector |
-| Drop the successful response and refresh | The original receipt reopens, including when the last seat was sold |
-| Cancel a confirmed booking before its start | The payment is refunded for the amount actually paid and inventory is restored once |
-| Join a sold-out show’s waitlist, then release seats | **Account menu → Waitlist notifications** shows live stock and a route back to checkout |
-
-The simulator collects no real financial credentials. Direct assessment bookings retain their gross ticket value without creating a collected payment. A waitlist alert offers availability to all waiting attendees. The first successful checkout claims inventory. A confirmed booking downloads an iCalendar event with a stable event UID, UTC start instant and venue. **Event drafts** copies reusable details and requires a different future start and a positive capacity. The new performance receives a new ID and a fresh ledger.
-
-## Reporting definitions
-
-Report boundaries use midnight in **Asia/Kolkata** (UTC+05:30), stored as half-open UTC ranges. The comparison immediately precedes the selected interval and has the same number of days. Every metric opens its underlying transaction or event cohort. The report shows empty periods and zero comparison baselines. CSV follows the chosen metric, period and event.
-
-| Metric | Basis |
-| --- | --- |
-| Gross value, discounts, tickets sold | At booking date, before later cancellations. Gross equals quantity × purchase-time price. |
-| Collected, refunds, net | Captured amount on booking date. Refund on cancellation date. Net equals collections minus posted refunds. |
-| Average paid order | Captured paise divided by the number of positive paid orders, rounded to the nearest paise. |
-| Coupon usage | Number of successful redemptions on booking date, including subsequently refunded orders. |
-| Lead time | Mean elapsed days between booking and scheduled start across orders booked in the period. |
-| Sell-through | Currently confirmed tickets divided by confirmed tickets plus remaining capacity, for shows starting in the period. |
-| Check-in rate | Currently admitted tickets divided by confirmed tickets for that same event cohort. |
-
-## Local assistant
-
-Ask Encore prefers **Qwen2.5 3B Instruct** when the local Ollama service at `127.0.0.1:11434` lists `qwen2.5:3b`. Start Ollama and open Ask Encore. On a fresh machine, explicitly install the weights with `ollama pull qwen2.5:3b`. Encore uses the existing local copy on machines that already have it. This machine has the 3.1B-parameter Q4_K_M model, about 1.93 GB on disk. The upstream model card lists the Qwen Research license. [Model card](https://huggingface.co/Qwen/Qwen2.5-3B-Instruct)
-
-Qwen interprets the question into a read-only lookup, category, name or activity keywords, date window, price ceiling, accessibility requirement and sort order. Ask Encore uses Ollama’s local HTTP API and four application lookups implemented directly in Express. Express validates the fields, applies the signed-in user's permissions and builds the answer from SQLite records. For example, ask **I'd love to catch a gig in Whitefield. What's the cheapest ticket if I've only got 800 rupees?** The result shows the actual ticket price and links to the event. The answer identifies the model that handled the question. **Use instant search and lookup** skips inference. [Ollama integration](server/ollama.ts) · [Evidence lookups](server/assistant.ts)
-
-On the test laptop (Intel i5-13420H, 16 GiB RAM, Windows x64), a CPU-only Qwen load and first Whitefield budget query took 24.78 seconds. Ollama reported 2.00 GB loaded and zero VRAM. With that model warm, all 13 browser evaluation cases passed, including account boundaries, nearby music, family discovery, and the Whitefield budget. Model-backed answers took 2.31–3.56 seconds. The concurrent catalog request and checkout quote completed in 7 ms. A separate run with hardware acceleration answered the Whitefield question in 1.37 seconds. Run `npm run build` and `npm run evaluate -- --model` with Ollama running to repeat the evaluation. [Evaluation runner](scripts/evaluate.ts)
-
-### Optional browser model
-
-```sh
-npm run model:setup
-npm run build
-npm run evaluate
-npm run evaluate -- --model
-```
-
-The first command explicitly downloads and verifies **SmolLM2-360M-Instruct, Q4_K_M GGUF**, 270,590,880 bytes. SHA-256 is `2fa3f013dcdd7b99f9b237717fa0b12d75bbb89984cc1274be1471a465bac9c2`. The Apache-2.0 model fits the measured laptop. We selected it for short, bounded questions and evaluated the resulting answers against seeded records. The weights live under `.cache/` and are excluded from Git and the bundle. `ENCORE_MODEL` may point to the same verified file elsewhere. [Model card](https://huggingface.co/HuggingFaceTB/SmolLM2-360M-Instruct) · [Quantized weights](https://huggingface.co/bartowski/SmolLM2-360M-Instruct-GGUF)
-
-When the Ollama model is unavailable at startup, **Ask Encore** can load these optional weights with wllama 2.3.7, a WebAssembly build of llama.cpp. A dedicated browser worker uses one CPU thread, a 768-token context and batch size 64. It releases the model after 60 idle seconds. [Runtime](https://github.com/ngxson/wllama)
-
-The browser model selects a lookup and a lead sentence from evidence. Express owns catalog filters, account scope, receipt amounts, availability and report arithmetic. Event descriptions are excluded from the model instruction path. The four read-only lookup areas are catalog, venue, own receipts and authorized organizer reporting. The UI labels the deterministic path **Search and lookup** when weights or inference are unavailable. The assistant uses the latest three receipts and the latest seven reporting dates for sales explanations.
-
-Try **music events near me** to find available music and concerts in Bengaluru. Allow browser location to see the closest five by straight-line distance, or choose a neighborhood. You can browse the citywide results while the browser waits for location permission.
-
-The fixed evaluation includes accessible comedy this weekend, a discounted receipt, transit, a clarification, a missing event, another attendee’s receipts, an attendee requesting analytics, an owner investigating sales, a second account with no payments, and a misleading instruction in an event description. The first model run scored 9/10 when an ambiguous question triggered a catalog search. After correcting that route, **10/10 application answers and permission outcomes passed**. Eight returned local-model answers. The other two exercised denial paths. The lookup-only run also passed 10/10. These scores measure this fixture, including the server’s factual and permission checks. [Evaluation runner](scripts/evaluate.ts)
-
-| Browser SmolLM2 measurements on Windows x64, Intel Core i5-13420H, 16 GiB RAM, headless Chrome | Result |
-| --- | --- |
-| First model-backed question | 27.97 s |
-| Model-backed answers across the fixture | 7.67–30.62 s |
-| Incremental Chrome process working set after the first answer | 653 MiB across sampled browser processes |
-| Catalog request plus checkout quote during inference | 9 ms combined |
-| Lookup-only API queries | 2–19 ms in the recorded run |
-
-## Venue maps
-
-Leaflet 1.9.4 synchronizes the filtered list, keyboard venue selector and pins. **Near me** requests the browser’s location on click and computes the closest matching pinned venue locally. The demo ships venue coordinates, addresses, transit and entrance guidance. These are illustrative Bengaluru venue guides. External directions and raster tiles require network access. The local event list, pin selection and address data stay usable when tiles fail.
-
-The map attributes © OpenStreetMap contributors. It requests visible tiles over HTTPS with the browser’s cache and referrer. Public tiles have best-effort availability and prohibit bulk downloads and offline prefetch. A high-traffic installation needs its own suitable tile arrangement. [Leaflet](https://leafletjs.com/) · [OpenStreetMap tile policy](https://operations.osmfoundation.org/policies/tiles/) · [Attribution](https://www.openstreetmap.org/copyright)
-
-## Verification and submission
-
-```sh
-npm run format:check
-npm test
-npx playwright install chromium
-npm run report
-```
-
-`npm run report` runs TypeScript, Vite, API and persistence tests with 90% line and 85% branch gates, and Playwright against an isolated database and the built application. Set `PLAYWRIGHT_CHANNEL=chrome` to use installed Google Chrome, and `ENCORE_SCREENSHOTS=1` to refresh screenshots. After building, run `npm run evaluate` for deterministic assistant checks. With the local Ollama model available, run `npm run evaluate -- --model` for the browser evaluation. [Measured verification report](docs/test-report.md) · [Browser journeys](e2e/) · [CI](.github/workflows/verify.yml)
-
-On 12 December 2026, a clean bundle clone at `bd55a0b` installed 174 packages from the lockfile. The formatting check, type check and production build passed. All **33 API and persistence tests** and **18 Chrome journeys** passed. Server coverage was **96.12% of lines, 88.66% of branches and 92.79% of functions**. The same clone passed **10/10** lookup-only assistant cases and **13/13** with local Qwen, including “music events near me.”
-
-A separate restart check recovered the same booking and session after stopping and restarting Express. An upgrade from the prior schema retained the original receipt, stock and budget. The restored database passed integrity and foreign-key checks with 2,299 bookings.
-
-The regression suite covers independent SQLite writers racing for the final seat, the last coupon redemption, transactional refunds, single-use recovery, staff assignments, reporting isolation, migration, backup and restart. Browser coverage includes keyboard checkout, mobile layout, automated WCAG A/AA checks, dropped responses across reloads, tile failure, calendar ownership and the owner’s CSV drill-down.
-
-## My AI Usage
-
-**Arpit Shukla** directed the product and reviewed it through local testing. He supplied the assessment, requested a realistic Bengaluru season, reported the failed “music events near me” search, asked for a better locally installed model, and specified distinct attendee and organizer workspaces with a shared visual theme. Those decisions shaped what was implemented and what counted as working. [Saved conversations](prompts/)
-
-**OpenAI Codex** worked from the assessment in a fresh repository. It proposed the storage model, authored tests and implementations, designed the interface, ran the verification commands, inspected screenshots and drafted the documentation. OpenAI’s image generation tool produced the hero photograph. The CSS posters, event names and layouts were created for Encore. [Artwork prompt and asset](docs/artwork.md)
-
-AI made it practical to turn edge cases into executable tests during development. It also made mistakes that the tests exposed. An early inventory validator rejected zero available seats. An early browser flow could complete a purchase on the server and leave the buyer without a receipt after a dropped response. Both fixes have failing-test commits followed by passing implementations. The accessibility audit also caught a mismatch between the visible initials and the account button's accessible name.
-
-The commits carry Arpit’s Git author identity and an OpenAI Codex co-author trailer. This gives both contributors credit on each assisted change. Time spent and lines written by each contributor were never measured. Use `git log --format=full` to inspect the original history.
-
-The reviewer guide pairs 34 retrospective master prompts with implementation answers and evidence. It follows the assessment, the Bengaluru season brief, and the local feedback that shaped nearby music search, model selection and the two workspaces. [Master prompt guide](prompts/MASTER-PROMPTS.md)
-
-For product research, Codex consulted BookMyShow's Bengaluru event discovery and organizer offerings, including browsing, coupons, reporting and gate entry. Encore's code, visual identity, payment simulator and studio were developed for this repository. [Event discovery](https://in.bookmyshow.com/explore/events-bengaluru) · [Organizer services](https://in.bookmyshow.com/list-your-show/)
-
-For the season expansion, Codex read the assessment and existing flows, ran failing tests before the ledger and authorization changes, and exercised a real CPU model. Browser tests exposed stale inventory on the waitlist return journey. An independent chronological inventory check also exposed a synthetic sellout whose historical reservations briefly exceeded capacity. Both checks informed the final implementation.
-
-## Submit or restore the project
-
-For the public GitHub option, push `main` to an empty public repository and submit its repository URL. The Git history, screenshots, test report and conversation files are tracked together. The assessment also accepts a standalone Git bundle. From the project repository, create and verify it after the last commit.
-
-```sh
-git bundle create Arpit-Shukla.bundle --all
-git bundle verify Arpit-Shukla.bundle
-```
-
-Upload the verified `Arpit-Shukla.bundle` using the submission channel supplied by Incubyte. A reviewer receiving the file can restore it in a new directory.
-
-```sh
-git clone Arpit-Shukla.bundle encore
+git clone https://github.com/Arpit-Shukla-20233080/Encore---Event-Ticket-Booking-System.git encore
 cd encore
 npm ci
 npm run dev
 ```
+
+Open the [attendee storefront](http://127.0.0.1:5173) or [Organizer Studio](http://127.0.0.1:5173/#organizer). On first launch, the server creates and seeds `data/encore.sqlite`. Later launches reopen it. Vite serves the UI on port 5173 and forwards `/api` to Express on port 3001. A healthy database connection returns `{"status":"ok"}` from the [health endpoint](http://127.0.0.1:3001/api/health).
+
+### Demo accounts
+
+Use the sign-in screen’s demo buttons, or sign in with an email below and the shared fictional password `EncoreLocal2026!`. **Attendee** opens discovery. **Organizer** opens the District Stage owner workspace. The **Organization workspace** selector also offers the second owner, door staff and platform admin.
+
+| Role | Email | What to try |
+| --- | --- | --- |
+| Attendee | `guest@encore.test` | Search and save shows, use a coupon, manage bookings and join a waitlist |
+| District Stage owner | `owner@encore.test` | Manage inventory, offers, venues and staff. Investigate sales and export transactions |
+| City Commons owner | `second@encore.test` | Open the same Studio tools with a different organization’s events and guests |
+| District Stage door staff | `staff@encore.test` | Find a guest and check in their party at an assigned event |
+| Platform administrator | `admin@encore.test` | Create, edit, replenish and archive events across the catalog |
+
+New registrations start as attendees. Studio displays the active organization and role in its header. An account with workspace access can switch views explicitly from the account menu.
+
+## Five-minute walkthrough
+
+| Attendee discovery | Organizer Studio |
+| --- | --- |
+| ![Attendee storefront with the Bengaluru lineup and event filters](docs/screenshots/discover.jpg) | ![Organizer Studio sales overview with organization navigation and event performance](docs/screenshots/studio.jpg) |
+
+1. **Find a show.** Enter as the attendee and search for **The Jazz Assembly**. Open **Venue map** and select **Windmills, Whitefield** to see its entrance, transit and accessibility information.
+2. **Buy two tickets.** Apply `ENCORE10`. Two ₹750 tickets total ₹1,500 before the coupon and ₹1,350 after it. In **Encore Pay**, try **Decline test card**, then retry with **UPI**. Open **My bookings** for the payment reference, calendar download and cancellation option.
+3. **Investigate a drop in sales.** Sign out and enter as the District Stage owner. On the untouched demo, seven-day net collections fell from ₹60,950 to ₹33,675 while refunds rose from ₹3,800 to ₹8,650. A purchase or refund made during the tour changes the live totals.
+4. **Find the rows behind the number.** In the event contribution table, select **The Last Postcard · City After Dark at JP Nagar**. Compare **Net collections** and **Refunds** across the two periods, then export the filtered rows. Sign in as the City Commons owner to see how the event list changes with organization membership.
+
+[Payment screen](docs/screenshots/gateway.jpg) · [Refund drill-down](docs/screenshots/sales-report.jpg) · [Guest list](docs/screenshots/guest-list.jpg) · [Mobile discovery](docs/screenshots/discover-mobile.jpg)
+
+For a return visit, the attendee’s **For you** page uses saved interests and budget to recommend shows. Trending events reflect recent confirmed ticket purchases. In Studio, an owner can duplicate a performance into a draft, set a new date and capacity, and publish it with a fresh guest list. [Personalized discovery](docs/screenshots/personalized.jpg) · [Draft publication journey](e2e/extension.spec.ts)
+
+## Architecture
+
+Encore runs as one Express application with a file-backed SQLite database. The attendee storefront and Organizer Studio share a React application and design system. Each workspace has its own navigation and routes. The API resolves the caller’s identity and checks access for every protected operation.
+
+```mermaid
+flowchart LR
+    accTitle: Encore runtime architecture
+    accDescr: Two browser workspaces use Express for authorized database operations. Ask Encore can call local Ollama, and the venue map loads external tiles.
+    subgraph Browser["React SPA"]
+        Attendee["Attendee storefront"]
+        Studio["Organizer Studio"]
+    end
+    Attendee --> API["Express REST API"]
+    Studio --> API
+    API --> Services["Authorized ticketing<br/>and report queries"]
+    Services --> DB[("SQLite on disk")]
+    Services -.->|"Interpret question"| Ollama["Local Ollama<br/>Qwen 3B"]
+    Attendee -.->|"Map tiles"| Tiles["OpenStreetMap"]
+```
+
+| Layer | Responsibilities | Source |
+| --- | --- | --- |
+| Browser | React and TypeScript render both workspaces. Vite builds the SPA, Tailwind and CSS style it, and Leaflet renders venue maps. | [React UI](web/src/) |
+| HTTP API | Express handles requests, Zod validates input, and session middleware resolves the caller. | [Express app](server/app.ts) · [Access rules](server/scope.ts) |
+| Booking and reporting | Seat allocation, coupon redemption, payment settlement, refunds and period comparisons | [Bookings](server/bookings.ts) · [Commerce](server/commerce.ts) · [Reports](server/reports.ts) |
+| Persistence | SQLite transactions, migrations, seed data and backup tooling | [Store](server/store.ts) · [Migrations](server/migrations.ts) · [Season](server/season.ts) |
+| Shared types | TypeScript representations used by the browser and server | [Contracts](shared/contracts.ts) |
+
+### Authentication and access control
+
+Passwords use salted scrypt hashes. Sign-in creates a revocable seven-day session, represented by an HTTP-only cookie in the browser or a bearer token for API clients. Studio checks organization membership on the server. A District Stage owner can manage District Stage events, door staff can admit guests only at assigned events, and an attendee can read only their own receipts. [Session implementation](server/auth.ts) · [Cross-organization permission tests](tests/workspace.test.ts)
+
+### How checkout recovers a lost receipt
+
+A quote fixes the buyer, event, quantity, price and coupon until its expiry, capped at showtime. The browser saves a buyer-specific retry key in the tab before submitting payment. The server rechecks the quote and remaining stock inside one write transaction.
+
+```mermaid
+sequenceDiagram
+    accTitle: Recovering a committed ticket purchase
+    accDescr: The browser requests a quote and submits a retry key. If confirmation is lost after the database commits, a receipt lookup returns the existing booking.
+    participant UI as Attendee browser
+    participant API as Express API
+    participant DB as SQLite
+    UI->>API: Request a quote for seats and coupon
+    API->>DB: Store priced quote and expiry
+    API-->>UI: Return amount due and quote ID
+    UI->>API: Approve test payment with quote ID and retry key
+    API->>DB: Validate, debit stock and record purchase
+    DB-->>API: Commit
+    alt Confirmation arrives
+        API-->>UI: Return receipt
+    else Connection drops after commit
+        UI->>API: Look up receipt using original retry key
+        API->>DB: Find the signed-in buyer's booking
+        API-->>UI: Return the same receipt
+    end
+```
+
+Two buyers competing for the final seat can produce only one successful booking. Before showtime, the buyer can cancel once to restore seats and refund the amount paid. A waitlisted attendee receives an availability notification and can return to book. [Concurrency tests](tests/durability.test.ts) · [Receipt recovery journey](e2e/journeys.spec.ts) · [Data model and payment scenarios](docs/technical-guide.md#data-model)
+
+## API
+
+The REST API is rooted at `/api`. Registration and login return a bearer token and set the session cookie used by the browser. The authenticated account determines which bookings, events and organization reports it can see.
+
+| Task | Endpoint |
+| --- | --- |
+| Register or sign in | `POST /api/auth/register` · `POST /api/auth/login` |
+| Browse and filter upcoming shows | `GET /api/events` · `GET /api/events/search` |
+| Price and book tickets | `POST /api/events/:id/quote` · `POST /api/events/:id/book` |
+| View or cancel a booking | `GET /api/bookings/me` · `POST /api/bookings/:id/cancel` |
+| Manage platform inventory as admin | `POST /api/events` · `PUT /api/events/:id` · `DELETE /api/events/:id` · `POST /api/events/:id/add-seats` |
+| Investigate organization sales | `GET /api/workspace/report` |
+
+The full reference includes request examples, required roles, error responses, checkout retries, guest check-in and event duplication. [REST API reference](docs/api.md)
+
+## Local assistant
+
+**Ask Encore** answers questions using the catalog, venue guides, the signed-in attendee’s receipts and authorized organizer reports. Try **“music events near me”** as an attendee or **“Why were net sales lower this week?”** as an owner.
+
+The preferred model is **Qwen2.5 3B Instruct**. Start Ollama locally. If the model is missing, run `ollama pull qwen2.5:3b` and reopen Ask Encore. Express calls Ollama on loopback, validates the proposed filters and calculates results from SQLite. The model never selects the caller’s organization. The UI also offers **Use instant search and lookup**. An optional browser model is available for CPU-only use. [Setup, fallback modes and measured performance](docs/technical-guide.md#assistant-runtimes-and-evaluation)
+
+## Configuration and operations
+
+| Task | Where to start |
+| --- | --- |
+| Run the compiled app or configure a deployment | [Build, environment variables and hosting](docs/technical-guide.md#configuration-and-hosting) |
+| Reproduce the seeded season or understand table relationships | [Data model and seed](docs/technical-guide.md#data-model) |
+| Back up, restore or upgrade SQLite | [Database operations](docs/technical-guide.md#backup-restore-and-restart) |
+| Interpret net collections, refunds, sell-through or check-in rates | [Reporting definitions](docs/technical-guide.md#reporting-definitions) |
+| Diagnose a port conflict, map failure or unavailable model | [Troubleshooting](docs/technical-guide.md#troubleshooting) |
+
+**Operating limits.** Encore Pay simulates authorization and settlement locally. Account verification and recovery use a local development mailbox. The supported deployment layout uses one persistent database host. Map tiles and external directions require a network connection. [Venue maps and attribution](docs/technical-guide.md#venue-maps)
+
+## Testing and verification
+
+```sh
+npm run format:check
+npx playwright install chromium
+npm run report
+```
+
+`npm run report` type-checks and builds the app, runs server tests with coverage gates, then runs Playwright against the compiled app and an isolated database. For a quicker backend check, run `npm test`. CI runs the verification workflow on pushes and pull requests. [GitHub Actions workflow](.github/workflows/verify.yml)
+
+| Recorded verification | Result |
+| --- | --- |
+| API and persistence | 33 tests passed |
+| Browser journeys | 18 passed, including mobile, keyboard, accessibility and recovery after a lost response |
+| Server coverage | 96.12% lines · 88.66% branches · 92.79% functions |
+| Assistant evaluation | 10/10 lookup-only cases · 13/13 with local Qwen |
+
+The committed test report records the 12 December 2026 run at `bd55a0b` and lists individual cases, environment and per-module coverage. The model evaluation is a separate run. [Test report](docs/test-report.md) · [Model evaluation](scripts/evaluate.ts)
+
+## Repository layout
+
+```text
+web/         React SPA, styles, fonts integration and local artwork
+server/      Express routes, domain logic, schema, migrations and seed
+shared/      TypeScript contracts shared by the UI and API
+tests/       API, persistence, access-control and concurrency tests
+e2e/         Playwright browser journeys
+scripts/     Dev launcher, seeding, backup, evaluation and reporting
+docs/        API reference, technical guide, screenshots and test report
+prompts/     Saved Codex conversations and retrospective master prompts
+.github/     Continuous integration workflow
+```
+
+## Assessment requirements and evidence
+
+| Assessment area | Evidence to inspect |
+| --- | --- |
+| Persistent API, registration and token authentication | [Authentication tests](tests/auth.test.ts) · [Upgrade and restore test](tests/upgrade.test.ts) |
+| Unique event codes, filters and administrator-only inventory changes | [Catalog tests](tests/events.test.ts) · [Admin browser journey](e2e/journeys.spec.ts) |
+| Purchase-time price, seat limits, booking ownership and cancellation | [Booking rules](tests/bookings.test.ts) · [Final-seat race](tests/durability.test.ts) |
+| Responsive attendee and organizer experiences | [Screenshots](docs/screenshots/) · [Workspace journeys](e2e/workspaces.spec.ts) · [Accessibility checks](e2e/accessibility.spec.ts) |
+| Test-first history and transparent AI usage | [Commit history](https://github.com/Arpit-Shukla-20233080/Encore---Event-Ticket-Booking-System/commits/main/) · [Conversation archive](prompts/README.md) |
+
+For a concrete TDD example, `git show 7ee2c38` shows the failing last-seat checkout journey. Commit `6bb44a7` specifies the buyer-scoped receipt lookup, and `f882d0c` implements recovery. Reviewers can also restore the full history from a [Git bundle](docs/technical-guide.md#submission-bundle).
+
+## My AI Usage
+
+**Arpit Shukla** supplied the assessment, directed the product and tested it locally. His report that nearby music search failed provided a reproducible case. His later feedback led to a locally installed 3B model and distinct attendee and organizer navigation with a shared theme.
+
+**OpenAI Codex** helped design the schema, write tests and implementations, build the interface, verify behavior and prepare documentation. OpenAI’s image generation tool produced the concert hero. Assisted commits credit Codex as co-author alongside Arpit’s Git identity. The archive preserves the conversations, and the prompt guide explains the decisions retrospectively. [Original conversations](prompts/README.md) · [Master prompt guide](prompts/MASTER-PROMPTS.md) · [Artwork provenance](docs/artwork.md)
+
+One lesson came from checkout. A successful server transaction could still leave the buyer looking at a failed screen. Reproducing the lost response in a real browser exposed the missing receipt-recovery step. The regression test now follows the buyer all the way back to their ticket.
+
+## Contributing and licensing
+
+For a bug report, include the workspace, demo role, reproduction steps and observed result. For a behavior change, add a failing case in `tests/` or `e2e/`, implement the change, then run the verification commands above. [Project issues](https://github.com/Arpit-Shukla-20233080/Encore---Event-Ticket-Booking-System/issues)
+
+Project licensing is currently unspecified. Model weights, maps, fonts and icons have their own upstream terms. [Model references](docs/technical-guide.md#assistant-runtimes-and-evaluation) · [Map attribution](docs/technical-guide.md#venue-maps) · [Artwork and UI assets](docs/artwork.md)
