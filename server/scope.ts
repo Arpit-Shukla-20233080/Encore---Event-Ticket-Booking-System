@@ -5,7 +5,9 @@ import type { User } from '../shared/contracts.ts'
 
 export function identity(db: DatabaseSync, user: User): User {
   const member = db
-    .prepare('SELECT orgId,role AS workspaceRole FROM memberships WHERE userId=?')
+    .prepare(
+      'SELECT m.orgId,m.role AS workspaceRole,o.name AS orgName FROM memberships m JOIN organizations o ON o.id=m.orgId WHERE m.userId=?',
+    )
     .get(user.id)
   return { ...user, ...member }
 }

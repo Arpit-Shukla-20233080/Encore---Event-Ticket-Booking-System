@@ -2,9 +2,8 @@ import { test, expect, type Page } from '@playwright/test'
 import { mkdirSync } from 'node:fs'
 async function enter(page: Page, organizer = false) {
   await page.goto('/')
-  await page
-    .getByRole('button', { name: organizer ? 'Explore organizer demo' : 'Explore attendee demo' })
-    .click()
+  if (organizer) await page.getByLabel('Organization workspace').selectOption('admin')
+  else await page.getByRole('button', { name: 'Explore attendee demo' }).click()
   await expect(
     page.getByRole('heading', { name: organizer ? 'Sales overview' : 'Upcoming events' }),
   ).toBeVisible()
@@ -68,7 +67,8 @@ test('interests, saved events and venue information survive navigation and reloa
 test('mobile organizer navigation and payment fit a 390px viewport', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await enter(page, true)
-  await page.getByRole('link', { name: 'Discover', exact: true }).click()
+  await page.getByRole('button', { name: /Account menu/ }).click()
+  await page.getByRole('link', { name: 'Switch to attendee view' }).click()
   await page.getByRole('button', { name: 'Get tickets', exact: true }).click()
   await page.getByRole('button', { name: 'Continue to payment' }).click()
   await expect(page.getByRole('button', { name: /Pay ₹/ })).toBeVisible()
@@ -76,9 +76,11 @@ test('mobile organizer navigation and payment fit a 390px viewport', async ({ pa
     true,
   )
   await page.getByRole('button', { name: 'Close dialog' }).click()
-  await page.getByRole('link', { name: 'Organizer', exact: true }).click()
+  await page.getByRole('button', { name: /Account menu/ }).click()
+  await page.getByRole('link', { name: 'Switch to organizer studio' }).click()
   await expect(page.getByRole('heading', { name: 'Sales overview' })).toBeVisible()
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
+  await page.getByRole('button', { name: 'Workspace menu' }).click()
   await page.getByRole('link', { name: 'Venues', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Venue directory' })).toBeVisible()
 })
@@ -86,7 +88,7 @@ test('organizer navigates studio, admits a guest, exports the list, publishes a 
   page,
 }) => {
   await enter(page, true)
-  await page.getByRole('link', { name: 'Organizer', exact: true }).click()
+  await page.getByRole('link', { name: 'Encore Organizer Studio home', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Sales overview' })).toBeVisible()
   await page.getByLabel('Activity period').selectOption('previous')
   await page.getByLabel('Activity period').selectOption('current')

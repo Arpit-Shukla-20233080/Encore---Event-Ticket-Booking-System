@@ -3,6 +3,7 @@ import type { AssistantAnswer } from '../../shared/assistant'
 import type { Show } from './api'
 import { api, send, message, dateLabel } from './api'
 import { useRemote, ErrorNote } from './ui'
+import type { Workspace } from './workspaces'
 type Profile = {
   name: string
   email: string
@@ -14,7 +15,16 @@ type Profile = {
   categories: string[]
   maxPrice: number | null
 }
-export function ProfilePage({ demo, refresh }: { demo: boolean; refresh: () => void }) {
+export function ProfilePage({
+  demo,
+  refresh,
+  workspace = 'attendee',
+}: {
+  demo: boolean
+  refresh: () => void
+  workspace?: Workspace
+}) {
+  const studio = workspace === 'organizer'
   const [rev, setRev] = useState(0),
     p = useRemote<Profile>('/me/profile', rev),
     [note, setNote] = useState('')
@@ -31,11 +41,14 @@ export function ProfilePage({ demo, refresh }: { demo: boolean; refresh: () => v
           '/me/profile',
           {
             ...Object.fromEntries(f),
-            updates: f.has('updates'),
-            categories: String(f.get('interests'))
-              .split(',')
-              .map((x) => x.trim())
-              .filter(Boolean),
+            neighborhood: studio ? p.data?.neighborhood : f.get('neighborhood'),
+            updates: studio ? Boolean(p.data?.updates) : f.has('updates'),
+            categories: studio
+              ? undefined
+              : String(f.get('interests'))
+                  .split(',')
+                  .map((x) => x.trim())
+                  .filter(Boolean),
             maxPrice: f.get('maxPrice') ? Number(f.get('maxPrice')) : null,
           },
           'PUT',
@@ -50,13 +63,13 @@ export function ProfilePage({ demo, refresh }: { demo: boolean; refresh: () => v
   }
   return (
     <main id="main" className="wrap subpage">
-      <h1>Your profile</h1>
+      <h1>{studio ? 'Account settings' : 'Your profile'}</h1>
       {p.error ? (
         <ErrorNote>{p.error}</ErrorNote>
       ) : p.data ? (
         <div className="account-grid">
           <form className="studio-panel form-stack" onSubmit={save}>
-            <h2>Attendee details</h2>
+            <h2>{studio ? 'Contact details' : 'Attendee details'}</h2>
             <p>
               {p.data.email} · {p.data.verified ? 'Verified' : 'Awaiting verification'}
             </p>
@@ -67,7 +80,7 @@ export function ProfilePage({ demo, refresh }: { demo: boolean; refresh: () => v
                 onClick={async () => {
                   try {
                     await send('/me/verify', {})
-                    location.hash = 'mailbox'
+                    location.hash = workspace + '/mailbox'
                   } catch (e) {
                     setNote(message(e))
                   }
@@ -83,35 +96,41 @@ export function ProfilePage({ demo, refresh }: { demo: boolean; refresh: () => v
                 ['language', 'Preferred language'],
                 ['neighborhood', 'Neighborhood'],
               ] as const
-            ).map(([k, l]) => (
-              <label key={k}>
-                {l}
-                <input
-                  name={k}
-                  defaultValue={p.data![k]}
-                  required={k === 'name'}
-                  maxLength={k === 'name' ? 80 : 100}
-                />
-              </label>
-            ))}
-            <label>
-              Interests (comma-separated)
-              <input name="interests" defaultValue={p.data.categories.join(', ')} />
-            </label>
-            <label>
-              Maximum ticket budget (₹)
-              <input
-                type="number"
-                name="maxPrice"
-                min="0"
-                step=".01"
-                defaultValue={p.data.maxPrice ?? ''}
-              />
-            </label>
-            <label>
-              <input type="checkbox" name="updates" defaultChecked={!!p.data.updates} /> Receive
-              event updates
-            </label>
+            )
+              .filter(([k]) => !studio || k !== 'neighborhood')
+              .map(([k, l]) => (
+                <label key={k}>
+                  {l}
+                  <input
+                    name={k}
+                    defaultValue={p.data![k]}
+                    required={k === 'name'}
+                    maxLength={k === 'name' ? 80 : 100}
+                  />
+                </label>
+              ))}
+            {!studio && (
+              <>
+                <label>
+                  Interests (comma-separated)
+                  <input name="interests" defaultValue={p.data.categories.join(', ')} />
+                </label>
+                <label>
+                  Maximum ticket budget (₹)
+                  <input
+                    type="number"
+                    name="maxPrice"
+                    min="0"
+                    step=".01"
+                    defaultValue={p.data.maxPrice ?? ''}
+                  />
+                </label>
+                <label>
+                  <input type="checkbox" name="updates" defaultChecked={!!p.data.updates} /> Receive
+                  event updates
+                </label>
+              </>
+            )}
             <button className="btn primary">Save profile</button>
           </form>
           <form className="studio-panel form-stack" onSubmit={(e) => save(e, true)}>
@@ -141,7 +160,15 @@ export function ProfilePage({ demo, refresh }: { demo: boolean; refresh: () => v
     </main>
   )
 }
-export function AccountFlow({ page, back }: { page: string; back: string }) {
+export function AccountFlow({
+  page,
+  back,
+  prefix = '',
+}: {
+  page: string
+  back: string
+  prefix?: string
+}) {
   const [note, setNote] = useState(''),
     [done, setDone] = useState(false),
     mail = useRemote<{ email: string; token: string; purpose: string; expires: number }[]>(
@@ -170,7 +197,7 @@ export function AccountFlow({ page, back }: { page: string; back: string }) {
     }
   }
   return (
-    <main className="wrap subpage narrow">
+    <main id="main" className="wrap subpage narrow">
       <a className="text-link" href={back}>
         Return to Encore
       </a>
@@ -190,7 +217,7 @@ export function AccountFlow({ page, back }: { page: string; back: string }) {
           {mail.data?.length ? (
             mail.data.map((m) => (
               <p key={m.token}>
-                <a className="text-link" href={'#' + m.purpose + '/' + m.token}>
+                <a className="text-link" href={'#' + prefix + m.purpose + '/' + m.token}>
                   {m.purpose === 'verify' ? 'Verify email' : 'Reset password'} for {m.email}
                 </a>
               </p>
@@ -225,14 +252,14 @@ export function AccountFlow({ page, back }: { page: string; back: string }) {
       )}
       {note && <p role="status">{note}</p>}
       {action === 'recover' && (
-        <a className="text-link" href="#mailbox">
+        <a className="text-link" href={'#' + prefix + 'mailbox'}>
           Open development mailbox
         </a>
       )}
     </main>
   )
 }
-function AnswerDetails({ answer }: { answer: AssistantAnswer }) {
+function AnswerDetails({ answer, workspace }: { answer: AssistantAnswer; workspace: Workspace }) {
   return (
     <section className="studio-panel" aria-live="polite">
       <small>{answer.mode}</small>
@@ -242,7 +269,7 @@ function AnswerDetails({ answer }: { answer: AssistantAnswer }) {
         <ul className="assistant-results">
           {answer.facts.map((f) => (
             <li key={f.href + f.text}>
-              <a href={f.href}>
+              <a href={f.href.startsWith('#organizer/') ? f.href : '#attendee/' + f.href.slice(1)}>
                 {f.title ? (
                   <>
                     <strong>{f.title}</strong>
@@ -250,6 +277,12 @@ function AnswerDetails({ answer }: { answer: AssistantAnswer }) {
                   </>
                 ) : (
                   f.text
+                )}
+                {workspace === 'organizer' && !f.href.startsWith('#organizer/') && (
+                  <span>Open in attendee view ↗</span>
+                )}
+                {workspace === 'attendee' && f.href.startsWith('#organizer/') && (
+                  <span>Open in organizer studio ↗</span>
                 )}
               </a>
             </li>
@@ -260,7 +293,15 @@ function AnswerDetails({ answer }: { answer: AssistantAnswer }) {
   )
 }
 
-function NearbyAnswers({ initial, question }: { initial: AssistantAnswer; question: string }) {
+function NearbyAnswers({
+  initial,
+  question,
+  workspace,
+}: {
+  initial: AssistantAnswer
+  question: string
+  workspace: Workspace
+}) {
   const [answer, setAnswer] = useState(initial),
     [area, setArea] = useState(''),
     [notice, setNotice] = useState(''),
@@ -348,12 +389,12 @@ function NearbyAnswers({ initial, question }: { initial: AssistantAnswer; questi
         </label>
       </div>
       {notice && <p role="status">{notice}</p>}
-      <AnswerDetails answer={answer} />
+      <AnswerDetails answer={answer} workspace={workspace} />
     </>
   )
 }
 
-export function Help() {
+export function Help({ workspace = 'attendee' }: { workspace?: Workspace }) {
   const config = useRemote<{ model: boolean; ollama?: string }>('/config', 0),
     [fast, setFast] = useState(false)
   const [question, set] = useState(''),
@@ -384,7 +425,11 @@ export function Help() {
   return (
     <main id="main" className="wrap subpage narrow">
       <h1>Ask Encore</h1>
-      <p>Find an event, plan your arrival, or look up a receipt.</p>
+      <p>
+        {workspace === 'organizer'
+          ? 'Ask about sales, refunds, and the events in your workspace.'
+          : 'Find an event, plan your arrival, or look up a receipt.'}
+      </p>
       <form onSubmit={ask} className="studio-panel form-stack">
         {config.data?.model && (
           <label>
@@ -399,7 +444,11 @@ export function Help() {
             maxLength={500}
             onChange={(e) => set(e.target.value)}
             required
-            placeholder="Which wheelchair-accessible comedy events under ₹800 are happening this weekend?"
+            placeholder={
+              workspace === 'organizer'
+                ? 'Why were net sales lower this week?'
+                : 'Which wheelchair-accessible comedy events under ₹800 are happening this weekend?'
+            }
           />
         </label>
         <button className="btn primary" disabled={busy || config.loading}>
@@ -413,9 +462,9 @@ export function Help() {
       {error && <ErrorNote>{error}</ErrorNote>}
       {result &&
         (result.neighborhoods && result.facts.length ? (
-          <NearbyAnswers initial={result} question={submitted} />
+          <NearbyAnswers initial={result} question={submitted} workspace={workspace} />
         ) : (
-          <AnswerDetails answer={result} />
+          <AnswerDetails answer={result} workspace={workspace} />
         ))}
     </main>
   )

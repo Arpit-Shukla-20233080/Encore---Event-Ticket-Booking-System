@@ -4,6 +4,7 @@ export type User = {
   email: string
   role: 'admin' | 'user'
   orgId?: string
+  orgName?: string
   workspaceRole?: 'owner' | 'staff'
 }
 export type Show = {

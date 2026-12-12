@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { ArrowRight, ArrowUpRight, Eye, EyeOff, MapPin, Ticket } from 'lucide-react'
 import { send, message, type User } from './api'
 import { Brand, ErrorNote } from './ui'
@@ -7,15 +7,20 @@ export default function Auth({
   onAuth,
   demo,
   notice,
+  studio,
 }: {
-  onAuth: (u: User) => void
+  onAuth: (u: User, demoEntry: boolean) => void
   demo: boolean
   notice: string
+  studio: boolean
 }) {
   const [register, setRegister] = useState(false),
     [visible, setVisible] = useState(false)
   const [error, setError] = useState(''),
     [busy, setBusy] = useState('')
+  useEffect(() => {
+    document.title = studio ? 'Organizer sign-in · Encore' : 'Encore · Sign in'
+  }, [studio])
   async function submit(data: Record<string, string>, mode: string) {
     setError('')
     setBusy(mode)
@@ -24,12 +29,7 @@ export default function Auth({
         '/auth/' + (mode === 'register' ? 'register' : 'login'),
         data,
       )
-      if (
-        (result.user.role === 'admin' || !!result.user.workspaceRole) &&
-        (mode === 'admin' || !location.hash || location.hash === '#discover')
-      )
-        location.hash = result.user.workspaceRole === 'staff' ? 'organizer/guests' : 'organizer'
-      onAuth(result.user)
+      onAuth(result.user, mode !== 'login' && mode !== 'register')
     } catch (e) {
       setError(message(e))
     } finally {
@@ -47,46 +47,60 @@ export default function Auth({
     void submit({ email: role + '@encore.test', password: 'EncoreLocal2026!' }, role)
   }
   return (
-    <div className="auth-shell">
+    <div className={studio ? 'auth-shell organizer-app studio-login' : 'auth-shell'}>
       <header className="auth-header wrap">
         <Brand />
-        <span className="location">
-          <MapPin size={15} />
-          Bengaluru, IN
-        </span>
+        {studio ? (
+          <strong>Organizer Studio</strong>
+        ) : (
+          <span className="location">
+            <MapPin size={15} />
+            Bengaluru, IN
+          </span>
+        )}
       </header>
       <main className="auth-layout wrap">
-        <section className="auth-art">
-          <div className="art-top">
-            <span className="on-air" /> LIVE IN BENGALURU
-          </div>
-          <div className="auth-art-text">
-            <p className="overline">THE ENCORE EVENT GUIDE</p>
-            <h1>
-              GOOD NIGHTS
-              <br />
-              START HERE<span>.</span>
-            </h1>
-            <p>Find your next gig, front-row seat, or finish line.</p>
-          </div>
-          <div className="art-foot">
-            <span>
-              <Ticket size={17} />
-              BENGALURU EDITION
-            </span>
-            <div className="barcode light" aria-hidden="true" />
-          </div>
-        </section>
+        {!studio && (
+          <section className="auth-art">
+            <div className="art-top">
+              <span className="on-air" /> LIVE IN BENGALURU
+            </div>
+            <div className="auth-art-text">
+              <p className="overline">THE ENCORE EVENT GUIDE</p>
+              <h1>
+                GOOD NIGHTS
+                <br />
+                START HERE<span>.</span>
+              </h1>
+              <p>Find your next gig, front-row seat, or finish line.</p>
+            </div>
+            <div className="art-foot">
+              <span>
+                <Ticket size={17} />
+                BENGALURU EDITION
+              </span>
+              <div className="barcode light" aria-hidden="true" />
+            </div>
+          </section>
+        )}
         <div className="auth-form">
-          <span className="section-kicker">
-            <i />
-            {register ? 'MEMBERSHIP' : 'BOX OFFICE'}
-          </span>
-          <h2>{register ? 'Create an account' : 'Welcome back.'}</h2>
+          {!studio && (
+            <span className="section-kicker">
+              <i />
+              {register ? 'MEMBERSHIP' : 'BOX OFFICE'}
+            </span>
+          )}
+          {studio ? (
+            <h1>Sign in to Organizer Studio</h1>
+          ) : (
+            <h2>{register ? 'Create an account' : 'Welcome back.'}</h2>
+          )}
           <p>
             {register
               ? 'Your tickets and bookings, all in one place.'
-              : 'Sign in to discover events and book your tickets.'}
+              : studio
+                ? 'Use your work account to open your organization’s workspace.'
+                : 'Sign in to discover events and manage your tickets.'}
           </p>
           <form onSubmit={form} key={String(register)}>
             {register && (
@@ -138,20 +152,25 @@ export default function Auth({
               <ArrowRight size={17} />
             </button>
           </form>
-          <p className="auth-switch">
-            {register ? 'Already have an account?' : 'New to Encore?'}{' '}
-            <button
-              disabled={!!busy}
-              onClick={() => {
-                setRegister(!register)
-                setError('')
-              }}
-            >
-              {register ? 'Sign in' : 'Create an account'}
-            </button>
-          </p>
+          {!studio && (
+            <p className="auth-switch">
+              {register ? 'Already have an account?' : 'New to Encore?'}{' '}
+              <button
+                disabled={!!busy}
+                onClick={() => {
+                  setRegister(!register)
+                  setError('')
+                }}
+              >
+                {register ? 'Sign in' : 'Create an account'}
+              </button>
+            </p>
+          )}
+          <a className="entry-switch text-link" href={studio ? '#attendee/discover' : '#organizer'}>
+            {studio ? 'Attendee sign-in' : 'Organizer sign-in'} <ArrowUpRight size={14} />
+          </a>
           {demo && (
-            <a className="text-link" href="#recover">
+            <a className="text-link" href={studio ? '#organizer/recover' : '#recover'}>
               Recover account
             </a>
           )}
@@ -159,16 +178,18 @@ export default function Auth({
             <div className="demo-panel">
               <span className="overline">EXPLORE A LOCAL DEMO</span>
               <div>
+                {!studio && (
+                  <button
+                    disabled={!!busy}
+                    onClick={() => enter('guest')}
+                    aria-label="Explore attendee demo"
+                  >
+                    Attendee <ArrowUpRight size={16} />
+                  </button>
+                )}
                 <button
                   disabled={!!busy}
-                  onClick={() => enter('guest')}
-                  aria-label="Explore attendee demo"
-                >
-                  Attendee <ArrowUpRight size={16} />
-                </button>
-                <button
-                  disabled={!!busy}
-                  onClick={() => enter('admin')}
+                  onClick={() => enter('owner')}
                   aria-label="Explore organizer demo"
                 >
                   Organizer <ArrowUpRight size={16} />
@@ -181,6 +202,7 @@ export default function Auth({
                   <option value="owner">District Stage · Owner</option>
                   <option value="second">City Commons · Owner</option>
                   <option value="staff">District Stage · Door staff</option>
+                  <option value="admin">All organizations · Platform admin</option>
                 </select>
               </label>
             </div>

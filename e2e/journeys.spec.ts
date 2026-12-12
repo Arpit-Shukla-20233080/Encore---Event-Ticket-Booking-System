@@ -14,11 +14,8 @@ async function picture(page: Page, name: string) {
 }
 async function demo(page: Page, role: 'attendee' | 'organizer' = 'attendee') {
   await page.goto('/')
-  await page
-    .getByRole('button', {
-      name: role === 'attendee' ? 'Explore attendee demo' : 'Explore organizer demo',
-    })
-    .click()
+  if (role === 'organizer') await page.getByLabel('Organization workspace').selectOption('admin')
+  else await page.getByRole('button', { name: 'Explore attendee demo' }).click()
   await expect(
     page.getByRole('heading', {
       name: role === 'organizer' ? 'Sales overview' : 'Upcoming events',
@@ -80,7 +77,7 @@ test('discover, filter, book two tickets and return them through My bookings', a
 
 test('organizer creates, edits, replenishes and deletes an event', async ({ page }) => {
   await demo(page, 'organizer')
-  await page.getByRole('link', { name: 'Organizer' }).click()
+  await page.getByRole('link', { name: 'Organizer Studio home' }).click()
   await expect(page.getByRole('table')).toBeVisible()
   await picture(page, 'studio')
   await page.getByRole('link', { name: 'Event inventory', exact: true }).click()
@@ -140,7 +137,8 @@ test('a lost checkout response can be recovered after all available seats were s
   })
   expect(response.status()).toBe(201)
   const event = await response.json()
-  await page.getByRole('link', { name: 'Discover', exact: true }).click()
+  await page.getByRole('button', { name: /Account menu/ }).click()
+  await page.getByRole('link', { name: 'Switch to attendee view' }).click()
   await page.reload()
   const card = page.locator('article.event-card').filter({ hasText: event.name })
   await card.getByRole('button', { name: 'Book tickets' }).click()

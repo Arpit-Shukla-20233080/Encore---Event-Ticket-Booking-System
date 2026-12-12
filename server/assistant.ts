@@ -420,7 +420,9 @@ export function assistantRouter(db: DatabaseSync, clock: () => number) {
     if (tool === 'clarify' && requested === 'wallet' && /my|mine/i.test(q)) tool = requested
     if (tool === 'clarify' && requested === 'report' && /turnover|income/i.test(q)) tool = requested
     const plan = inference === 'ollama' ? await interpret(q) : undefined
-    if (plan && tool !== 'report' && tool !== 'wallet') tool = plan.tool
+    const explicitDirections =
+      tool === 'venue' && /\b(reach|directions|entrance|transit|address)\b/i.test(q)
+    if (plan && tool !== 'report' && tool !== 'wallet' && !explicitDirections) tool = plan.tool
     const result = lookup(db, u, tool, q, clock(), location, neighborhood, plan)
     res.json({
       mode: plan ? 'Local model' : 'Search and lookup',

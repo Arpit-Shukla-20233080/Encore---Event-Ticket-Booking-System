@@ -15,7 +15,9 @@ npm run dev
 
 Open **http://127.0.0.1:5173**. The launcher starts Vite and an Express API on port 3001, creates or upgrades `data/encore.sqlite`, and seeds the demo. For the built application, run `npm run build` and launch `npm start` with `ENCORE_DEMO=1`. On PowerShell use `$env:ENCORE_DEMO='1'` in that terminal. Open **http://127.0.0.1:3001**.
 
-All accounts below are fictional. Their local password is `EncoreLocal2026!`. Registration creates an attendee. The **Organization workspace** selector on the sign-in screen opens either owner account or the door staff account.
+All accounts below are fictional. Their local password is `EncoreLocal2026!`. Registration creates an attendee. **Attendee** opens event discovery. **Organizer** opens Organizer Studio as the District Stage owner. The **Organization workspace** selector offers both owners, door staff, and the platform administrator.
+
+Studio has its own sign-in at `/#organizer`, navigation, account settings, and assistant. Its header shows the organization and signed-in role on desktop and mobile. Attendee pages display **Attendee** beside the Encore logo. People with workspace access can use **Switch to attendee view** or **Switch to organizer studio** in the account menu. Each view has a distinct URL, so refresh and browser Back preserve the context. This follows the separation between ticket discovery and event management in Eventbrite. [Attendee experience](https://www.eventbrite.com/help/en-us/articles/783059/) · [Organizer workspace](https://www.eventbrite.com/help/en-us/articles/891439/)
 
 | Account | Email | Access |
 | --- | --- | --- |

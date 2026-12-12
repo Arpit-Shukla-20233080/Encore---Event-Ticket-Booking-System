@@ -301,7 +301,12 @@ export default function Reports({
                 <option value="previous">Previous period</option>
               </select>
             </label>
-            <div className="table-wrap ledger-scroll">
+            <div
+              className="table-wrap ledger-scroll"
+              role="region"
+              aria-label="Sales ledger details"
+              tabIndex={0}
+            >
               <table>
                 <thead>
                   <tr>

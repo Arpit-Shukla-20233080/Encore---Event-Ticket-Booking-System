@@ -1,0 +1,286 @@
+.attendee-brand,
+.studio-home,
+.studio-identity,
+.workspace-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+.attendee-label {
+  border-left: 1px solid var(--line);
+  padding-left: 10px;
+  color: #695545;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+.masthead {
+  position: sticky;
+  top: 0;
+  z-index: 12;
+  background: var(--color-paper);
+}
+html {
+  scroll-padding-top: 100px;
+}
+.entry-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-right: 18px;
+}
+.studio-login .auth-header {
+  width: 100%;
+  max-width: none;
+  justify-content: flex-start;
+  gap: 18px;
+  background: #112d35;
+  color: white;
+  padding-inline: clamp(16px, 4vw, 52px);
+}
+.studio-login .auth-header .brand-mark i {
+  background: #75d5bc;
+}
+.studio-login .auth-header .brand-dot {
+  color: #75d5bc;
+}
+.studio-login .auth-layout {
+  display: block;
+  width: min(100% - 32px, 480px);
+  margin: auto;
+  padding-block: clamp(24px, 6vh, 80px);
+}
+.studio-login .auth-form {
+  max-width: none;
+  background: white;
+  padding: clamp(18px, 3vw, 32px);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.studio-login h1 {
+  font-size: clamp(1.6rem, 3vw, 2rem);
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.04em;
+}
+.account-popup .workspace-switch {
+  display: flex;
+  font-weight: 600;
+  gap: 6px;
+  border-top: 1px solid var(--line);
+  padding-block: 12px;
+}
+.organizer-app {
+  --color-ink: #172c35;
+  --color-paper: #f1f5f6;
+  --line: #cedadd;
+  --muted: #50656c;
+  --color-accent: #087368;
+  --display: 'DM Sans', sans-serif;
+  min-height: 100vh;
+  background: var(--color-paper);
+  color: var(--color-ink);
+}
+.operations-header {
+  position: sticky;
+  top: 0;
+  z-index: 12;
+  min-height: 64px;
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  padding: 10px clamp(18px, 3vw, 48px);
+  background: #112d35;
+  color: #fff;
+  box-shadow: 0 1px 0 #38565b;
+}
+.studio-home {
+  gap: 16px;
+}
+.studio-home .brand {
+  font-size: 28px;
+}
+.studio-home .brand-dot {
+  color: #75d5bc;
+}
+.studio-home .brand-mark i {
+  background: #75d5bc;
+}
+.studio-home > span:last-child {
+  border-left: 1px solid #607b80;
+  padding-left: 16px;
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+.studio-identity {
+  margin-left: auto;
+  gap: 8px;
+  min-width: 0;
+}
+.studio-identity strong {
+  font-size: 0.88rem;
+  overflow-wrap: anywhere;
+}
+.studio-role {
+  font-size: 0.76rem;
+  font-weight: 700;
+  border: 1px solid #68918e;
+  color: #d8fff0;
+  border-radius: 6px;
+  padding: 3px 8px;
+  white-space: nowrap;
+}
+.operations-header .account {
+  border-color: #607b80;
+}
+.operations-header .account-trigger > span {
+  background: #d3e9e4;
+  color: #173c3c;
+  border-color: #b5d7cf;
+}
+.operations-header .account-popup {
+  color: var(--color-ink);
+}
+.operations-layout {
+  display: grid;
+  grid-template-columns: 216px minmax(0, 1fr);
+  min-height: calc(100vh - 64px);
+}
+.operations-rail {
+  padding: 24px 12px;
+  background: #18363f;
+  color: white;
+}
+.operations-rail nav {
+  position: sticky;
+  top: 86px;
+  display: grid;
+  gap: 4px;
+}
+.operations-rail a {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 11px 12px;
+  font-size: 0.84rem;
+  color: #e0e9e9;
+  border-radius: 6px;
+}
+.operations-rail a:hover {
+  background: #294b53;
+}
+.operations-rail a[aria-current] {
+  font-weight: 700;
+  color: #e3fff8;
+  background: #2a5358;
+  box-shadow: inset 3px 0 #79d5be;
+}
+.operations-rail a[href$='/help'] {
+  margin-top: 16px;
+  border-top: 1px solid #49646a;
+  border-radius: 0;
+  padding-top: 18px;
+}
+.studio-nav-toggle {
+  display: none;
+}
+.organizer-app .studio-content {
+  width: 100%;
+  max-width: 1500px;
+  padding: clamp(20px, 3vw, 42px);
+  margin-inline: auto;
+}
+.organizer-app .studio-content > main.wrap {
+  width: 100%;
+  margin: 0;
+}
+.organizer-app .studio-head h1,
+.organizer-app .page-title h1,
+.organizer-app .subpage h1 {
+  font: 700 clamp(1.85rem, 3.2vw, 2.65rem)/1.15 var(--display);
+  letter-spacing: -0.045em;
+}
+.organizer-app
+  :is(.studio-panel, .metrics > div, .venue-card, .offer-card, .report-metrics button) {
+  background: white;
+}
+.organizer-app .btn.primary {
+  background: #09675f;
+  border-color: #09675f;
+  color: white;
+}
+.organizer-app .report-metrics [aria-pressed='true'] {
+  background: #e1f4f0;
+  border-color: #217b70;
+}
+.organizer-app .chart-bar {
+  background: #278479;
+}
+.organizer-app .metrics svg {
+  color: #167067;
+}
+@media (max-width: 800px) {
+  .operations-layout {
+    display: block;
+  }
+  .operations-header {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 6px 12px;
+    padding: 10px 16px;
+  }
+  .studio-home {
+    gap: 10px;
+  }
+  .studio-home > span:last-child {
+    padding-left: 10px;
+    font-size: 0.88rem;
+  }
+  .studio-identity {
+    grid-column: 1/-1;
+    grid-row: 2;
+    margin: 0;
+  }
+  .operations-header .account {
+    grid-row: 1;
+    grid-column: 2;
+    border: 0;
+    padding: 0;
+  }
+  .operations-rail {
+    padding: 0 16px;
+  }
+  .studio-nav-toggle {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    min-height: 42px;
+    font-size: 0.82rem;
+    font-weight: 600;
+  }
+  .studio-nav-toggle svg:last-child {
+    margin-left: auto;
+  }
+  .operations-rail nav {
+    display: none;
+    position: static;
+    padding-bottom: 12px;
+  }
+  .operations-rail nav.expanded {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .operations-rail a[href$='/help'] {
+    margin: 0;
+    border: 0;
+    padding: 11px 12px;
+  }
+  .organizer-app .studio-content {
+    padding: 18px 14px 32px;
+  }
+}
+@media (max-width: 580px) {
+  .attendee-label {
+    font-size: 0.72rem;
+  }
+}

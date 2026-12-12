@@ -136,7 +136,8 @@ try {
         await ctx.addCookies([
           { name: 'encore_session', value: token, url: origin.replace('/api', '') },
         ])
-        await page.goto(origin.replace('/api', '/#help'))
+        const workspace = token === owner ? 'organizer' : 'attendee'
+        await page.goto(origin.replace('/api', '/#' + workspace + '/help'))
         await page.reload()
         await page.getByLabel('Your question').waitFor()
         previousToken = token

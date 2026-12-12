@@ -35,6 +35,7 @@ test('a cancellation notifies the waitlist; a returning attendee retries net ban
     ).json()
     await page.goto('/')
     await page.getByRole('button', { name: 'Explore attendee demo' }).click()
+    await expect(page.getByRole('heading', { name: 'Upcoming events' })).toBeVisible()
     await page.goto('/#event/' + e.id)
     await page.getByRole('button', { name: 'Join waitlist' }).click()
     await page.reload()
