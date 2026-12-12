@@ -1,6 +1,8 @@
 # Encore
 
-Encore is a Bengaluru ticketing platform built with React, TypeScript, Express and file-backed SQLite. The local season opens with **36 upcoming events, 60 past performances and 12 venues**. Two independent organizations share the catalog and keep their guest lists, promotions, team assignments and sales reports private.
+Encore is Arpit Shukla’s submission for the **Incubyte Event Ticket Booking System** kata. Attendees discover shows, reserve seats and manage their tickets. Organizers use a separate Studio to manage inventory, admit guests and investigate sales. The React and TypeScript SPA uses HTML5, CSS and Tailwind. Express serves the REST API and stores accounts, stock and bookings in file-backed SQLite.
+
+The Bengaluru demo opens with **36 upcoming events, 60 past performances and 12 venues**. Two independent organizations share the catalog and keep their guest lists, promotions, team assignments and sales reports private.
 
 ![Bengaluru event discovery in Encore](docs/screenshots/discover.jpg)
 
@@ -26,6 +28,18 @@ Studio has its own sign-in at `/#organizer`, navigation, account settings, and a
 | City Commons owner | `second@encore.test` | Equivalent controls for City Commons |
 | District Stage staff | `staff@encore.test` | Guest lists and check-in for individually assigned events |
 | Platform administrator | `admin@encore.test` | Assessment event CRUD, seat replenishment and platform-wide Studio |
+
+## Assessment requirements and evidence
+
+| Requirement | What a reviewer can verify | Evidence |
+| --- | --- | --- |
+| Persistent REST API and token authentication | Register or sign in, use the returned bearer token, then sign out. The API revokes the session. Booking history survives reopening the SQLite database. | [Route contracts](docs/api.md) · [Authentication tests](tests/auth.test.ts) · [Persistence tests](tests/upgrade.test.ts) |
+| Protected event catalog and admin inventory | Search upcoming shows by name, venue, category, date or price. Sign in as the platform administrator to create, edit, replenish and delete an event. Duplicate codes are rejected on create and update. | [Catalog and inventory tests](tests/events.test.ts) · [Admin browser journey](e2e/journeys.spec.ts) |
+| Booking, pricing and cancellation | Purchase a positive whole number of available tickets before showtime. The receipt stores the buyer, event, quantity, purchase-time total, timestamp and status. Only its buyer can cancel it, once, before showtime. Seats are restored in the same transaction. | [Booking rules](tests/bookings.test.ts) · [Independent final-seat race](tests/durability.test.ts) |
+| Responsive React SPA | Register, filter the lineup, choose a quantity, pay, then cancel from **My bookings**. Sold-out and started shows disable booking. Studio exposes the admin inventory controls. | [Browser journeys](e2e/journeys.spec.ts) · [Keyboard and accessibility checks](e2e/accessibility.spec.ts) · [Final screenshots](docs/screenshots/) |
+| TDD and AI transparency | Inspect the original test-first commits, the measured test report, the AI usage reflection below and the saved conversations. | [Test report](docs/test-report.md) · [Chat history](prompts/) |
+
+To follow one red–green–refactor cycle, inspect `623eab3` for the failing zero-seat test and `992301b` for the passing refactor that separates inventory capacity from purchase quantity. The earlier catalog tests and implementation are `1830ef2` and `8a0ebdd`. For a checkout example, `7ee2c38` reproduces a dropped response after the final seat is sold, `6bb44a7` specifies the receipt lookup and `f882d0c` implements recovery. Use `git show <commit>` to read each diff.
 
 ### Five-minute reviewer walkthrough
 
@@ -96,7 +110,7 @@ Report boundaries use midnight in **Asia/Kolkata** (UTC+05:30), stored as half-o
 
 Ask Encore prefers **Qwen2.5 3B Instruct** when the local Ollama service at `127.0.0.1:11434` lists `qwen2.5:3b`. Start Ollama and open Ask Encore. On a fresh machine, explicitly install the weights with `ollama pull qwen2.5:3b`. Encore uses the existing local copy on machines that already have it. This machine has the 3.1B-parameter Q4_K_M model, about 1.93 GB on disk. The upstream model card lists the Qwen Research license. [Model card](https://huggingface.co/Qwen/Qwen2.5-3B-Instruct)
 
-Qwen interprets the question into a read-only lookup, category, name or activity keywords, date window, price ceiling, accessibility requirement and sort order. Express validates the fields, applies the signed-in user's permissions and builds the answer from SQLite records. For example, ask **I'd love to catch a gig in Whitefield. What's the cheapest ticket if I've only got 800 rupees?** The result shows the actual ticket price and links to the event. The answer identifies the model that handled the question. **Use instant search and lookup** skips inference. [Ollama structured outputs](https://docs.ollama.com/capabilities/structured-outputs)
+Qwen interprets the question into a read-only lookup, category, name or activity keywords, date window, price ceiling, accessibility requirement and sort order. Ask Encore uses Ollama’s local HTTP API and four application lookups implemented directly in Express. Express validates the fields, applies the signed-in user's permissions and builds the answer from SQLite records. For example, ask **I'd love to catch a gig in Whitefield. What's the cheapest ticket if I've only got 800 rupees?** The result shows the actual ticket price and links to the event. The answer identifies the model that handled the question. **Use instant search and lookup** skips inference. [Ollama integration](server/ollama.ts) · [Evidence lookups](server/assistant.ts)
 
 On the test laptop (Intel i5-13420H, 16 GiB RAM, Windows x64), a CPU-only Qwen load and first Whitefield budget query took 24.78 seconds. Ollama reported 2.00 GB loaded and zero VRAM. With that model warm, all 13 browser evaluation cases passed, including account boundaries, nearby music, family discovery, and the Whitefield budget. Model-backed answers took 2.31–3.56 seconds. The concurrent catalog request and checkout quote completed in 7 ms. A separate run with hardware acceleration answered the Whitefield question in 1.37 seconds. Run `npm run build` and `npm run evaluate -- --model` with Ollama running to repeat the evaluation. [Evaluation runner](scripts/evaluate.ts)
 
@@ -142,19 +156,23 @@ npx playwright install chromium
 npm run report
 ```
 
-`npm run report` runs TypeScript, Vite, API and persistence tests with 90% line and 85% branch gates, and Playwright against an isolated database and the built application. Set `PLAYWRIGHT_CHANNEL=chrome` to use installed Google Chrome, and `ENCORE_SCREENSHOTS=1` to refresh screenshots. Model evaluation with `--model` also uses Playwright and requires the explicit model setup and build. [Measured verification report](docs/test-report.md) · [Browser journeys](e2e/) · [CI](.github/workflows/verify.yml)
+`npm run report` runs TypeScript, Vite, API and persistence tests with 90% line and 85% branch gates, and Playwright against an isolated database and the built application. Set `PLAYWRIGHT_CHANNEL=chrome` to use installed Google Chrome, and `ENCORE_SCREENSHOTS=1` to refresh screenshots. After building, run `npm run evaluate` for deterministic assistant checks. With the local Ollama model available, run `npm run evaluate -- --model` for the browser evaluation. [Measured verification report](docs/test-report.md) · [Browser journeys](e2e/) · [CI](.github/workflows/verify.yml)
 
-A clean bundle clone installed 174 packages with `npm ci`. Its production build, all 31 server tests and all 13 browser tests passed. Server coverage measured 95.54% of lines and 88.44% of branches. A separate launch recovered the same booking and session after stopping and restarting Express. A populated upgrade from the exact prior Git schema retained the original receipt, stock and budget, and the restored database passed integrity and foreign-key checks with 2,299 bookings.
+On 12 December 2026, a clean bundle clone at `bd55a0b` installed 174 packages from the lockfile. The formatting check, type check and production build passed. All **33 API and persistence tests** and **18 Chrome journeys** passed. Server coverage was **96.12% of lines, 88.66% of branches and 92.79% of functions**. The same clone passed **10/10** lookup-only assistant cases and **13/13** with local Qwen, including “music events near me.”
+
+A separate restart check recovered the same booking and session after stopping and restarting Express. An upgrade from the prior schema retained the original receipt, stock and budget. The restored database passed integrity and foreign-key checks with 2,299 bookings.
 
 The regression suite covers independent SQLite writers racing for the final seat, the last coupon redemption, transactional refunds, single-use recovery, staff assignments, reporting isolation, migration, backup and restart. Browser coverage includes keyboard checkout, mobile layout, automated WCAG A/AA checks, dropped responses across reloads, tile failure, calendar ownership and the owner’s CSV drill-down.
 
 ## My AI Usage
 
-OpenAI Codex worked from the supplied assessment in a fresh repository. It read the PDF, proposed the storage model, authored the tests and implementations, designed the React interface, ran the verification commands, inspected screenshots and drafted this documentation. OpenAI's built-in image generation tool produced the hero photograph. The CSS posters, event names and layouts were created for this application. [Artwork prompt and asset](docs/artwork.md)
+**Arpit Shukla** directed the product and reviewed it through local testing. He supplied the assessment, requested a realistic Bengaluru season, reported the failed “music events near me” search, asked for a better locally installed model, and specified distinct attendee and organizer workspaces with a shared visual theme. Those decisions shaped what was implemented and what counted as working. [Saved conversations](prompts/)
+
+**OpenAI Codex** worked from the assessment in a fresh repository. It proposed the storage model, authored tests and implementations, designed the interface, ran the verification commands, inspected screenshots and drafted the documentation. OpenAI’s image generation tool produced the hero photograph. The CSS posters, event names and layouts were created for Encore. [Artwork prompt and asset](docs/artwork.md)
 
 AI made it practical to turn edge cases into executable tests during development. It also made mistakes that the tests exposed. An early inventory validator rejected zero available seats. An early browser flow could complete a purchase on the server and leave the buyer without a receipt after a dropped response. Both fixes have failing-test commits followed by passing implementations. The accessibility audit also caught a mismatch between the visible initials and the account button's accessible name.
 
-The task direction came from the requester. Implementation, testing and documentation in this session were AI-assisted throughout. The commit history identifies Codex as a co-author. The saved conversation and tool records accompany the project in [prompts/](prompts/).
+The commits carry Arpit’s Git author identity and an OpenAI Codex co-author trailer. This gives both contributors credit on each assisted change. Time spent and lines written by each contributor were never measured. Use `git log --format=full` to inspect the original history.
 
 The follow-up request expanded the platform into a shopper experience and a dedicated organizer workspace. The feature guide reproduces the two project requests and explains the delivered work in 18 retrospective master prompts and answers. [Master prompt guide](prompts/MASTER-PROMPTS.md)
 
@@ -162,14 +180,20 @@ For product research, Codex consulted BookMyShow's Bengaluru event discovery and
 
 For the season expansion, Codex read the assessment and existing flows, ran failing tests before the ledger and authorization changes, and exercised a real CPU model. Browser tests exposed stale inventory on the waitlist return journey. An independent chronological inventory check also exposed a synthetic sellout whose historical reservations briefly exceeded capacity. Both checks informed the final implementation.
 
-## Restore the submission
+## Submit or restore the project
+
+For the public GitHub option, push `main` to an empty public repository and submit its repository URL. The Git history, screenshots, test report and conversation files are tracked together. The assessment also accepts a standalone Git bundle. From the project repository, create and verify it after the last commit.
 
 ```sh
+git bundle create Arpit-Shukla.bundle --all
 git bundle verify Arpit-Shukla.bundle
+```
+
+Upload the verified `Arpit-Shukla.bundle` using the submission channel supplied by Incubyte. A reviewer receiving the file can restore it in a new directory.
+
+```sh
 git clone Arpit-Shukla.bundle encore
 cd encore
 npm ci
 npm run dev
 ```
-
-Bundle verification runs inside a Git repository. The bundle can be cloned directly from another directory. Regenerate it with `git bundle create Arpit-Shukla.bundle --all` after committing the intended source, test report, screenshots and session artifacts.
