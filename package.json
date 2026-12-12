@@ -15,7 +15,9 @@
     "test": "node --test tests/*.test.ts",
     "coverage": "node --test --experimental-test-coverage --test-coverage-include=server/*.ts tests/*.test.ts",
     "test:e2e": "playwright test",
-    "seed": "node scripts/seed.ts"
+    "seed": "node scripts/seed.ts",
+    "format:check": "prettier --check server shared tests web/src scripts e2e \"*.config.ts\"",
+    "report": "npm run build && node scripts/report.mjs"
   },
   "dependencies": {
     "@fontsource/barlow-condensed": "^5.2.0",

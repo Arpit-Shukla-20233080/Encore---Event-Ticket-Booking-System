@@ -1,12 +1,12 @@
-import {useEffect,useRef,useState} from 'react'
-import {createRoot} from 'react-dom/client'
-import {ChevronDown,Compass,LogOut,MapPin,SlidersHorizontal,Ticket} from 'lucide-react'
-import {api,ApiError,message,type Show,type User} from './api'
+import { useEffect, useRef, useState } from 'react'
+import { createRoot } from 'react-dom/client'
+import { ChevronDown, Compass, LogOut, MapPin, SlidersHorizontal, Ticket } from 'lucide-react'
+import { api, ApiError, message, type Show, type User } from './api'
 import Auth from './Auth'
 import Discover from './Discover'
-import Bookings,{Checkout} from './Bookings'
+import Bookings, { Checkout } from './Bookings'
 import Organizer from './Organizer'
-import {Brand,Retry,useRemote} from './ui'
+import { Brand, Retry, useRemote } from './ui'
 import '@fontsource/dm-sans/latin-400.css'
 import '@fontsource/dm-sans/latin-500.css'
 import '@fontsource/dm-sans/latin-600.css'
@@ -15,65 +15,264 @@ import '@fontsource/barlow-condensed/latin-700.css'
 import '@fontsource/barlow-condensed/latin-800.css'
 import './style.css'
 
-function Dashboard({user,logout}:{user:User,logout:()=>void}) {
-  const [revision,setRevision]=useState(0),[page,setPage]=useState(location.hash.slice(1)||'discover')
-  const [selected,setSelected]=useState<Show|null>(null),[menu,setMenu]=useState(false),[signoutError,setSignoutError]=useState('')
-  const menuRef=useRef<HTMLDivElement>(null)
-  const [now,setNow]=useState(Date.now)
-  const catalog=useRemote<Show[]>('/events',revision)
-  function refresh(){setRevision(r=>r+1)}
-  useEffect(()=>{
-    const route=()=>{setPage(location.hash.slice(1)||'discover');setSelected(null);setMenu(false);window.scrollTo(0,0)}
-    const focus=()=>{setNow(Date.now());refresh()}
-    window.addEventListener('hashchange',route);window.addEventListener('focus',focus)
-    const tick=setInterval(()=>setNow(Date.now()),1000)
-    return ()=>{clearInterval(tick);window.removeEventListener('hashchange',route);window.removeEventListener('focus',focus)}
-  },[])
-  useEffect(()=>{
-    if(!menu)return
-    function dismiss(e:PointerEvent){if(!menuRef.current?.contains(e.target as Node))setMenu(false)}
-    function escape(e:KeyboardEvent){if(e.key==='Escape'){setMenu(false);menuRef.current?.querySelector('button')?.focus()}}
-    document.addEventListener('pointerdown',dismiss);document.addEventListener('keydown',escape)
-    return ()=>{document.removeEventListener('pointerdown',dismiss);document.removeEventListener('keydown',escape)}
-  },[menu])
-  const active=page==='bookings'?'bookings':page==='organizer'&&user.role==='admin'?'organizer':'discover'
-  const initials=user.name.split(/\s+/).slice(0,2).map(s=>s[0]).join('').toUpperCase()
-  const nav=[{id:'discover',name:'Discover',Icon:Compass},{id:'bookings',name:'My bookings',Icon:Ticket},...(user.role==='admin'?[{id:'organizer',name:'Organizer',Icon:SlidersHorizontal}]:[])]
-  async function signOut(){try{await api('/auth/logout',{method:'POST'});logout()}catch(e){setSignoutError(message(e))}}
-  return <><a className="skip-link" href="#main" onClick={e=>{e.preventDefault();const main=document.querySelector('main');main?.setAttribute('tabindex','-1');main?.focus()}}>Skip to content</a>
-    <header className="masthead"><div className="wrap mast-inner"><a href="#discover" className="brand-link" aria-label="Encore home"><Brand/></a>
-      <nav className="main-nav" aria-label="Main navigation">{nav.map(({id,name,Icon})=><a key={id} href={'#'+id} aria-current={active===id?'page':undefined}><Icon size={16}/>{name}</a>)}</nav>
-      <div className="header-right"><span className="location"><MapPin size={15}/>Bengaluru, IN</span><div className="account" ref={menuRef}><button className="account-trigger" aria-label={'Account menu, '+initials} aria-expanded={menu} onClick={()=>setMenu(!menu)}><span>{initials}</span><ChevronDown size={13}/></button>
-      {menu&&<div className="account-popup"><strong>{user.name}</strong><small>{user.email}</small><button onClick={signOut}><LogOut size={15}/>Sign out</button>{signoutError&&<p role="alert">{signoutError}</p>}</div>}</div></div>
-    </div></header>
-    {active==='bookings'?<Bookings revision={revision} refresh={refresh} now={now} discover={()=>location.hash='discover'}/>:active==='organizer'?<Organizer refresh={refresh} revision={revision}/>:
-    catalog.error?<main id="main" className="wrap subpage"><Retry error={catalog.error} retry={refresh}/></main>:catalog.data?
-    <Discover catalog={catalog.data} revision={revision} retry={refresh} book={setSelected} now={now}/>:<main id="main" className="wrap loading">Opening the lineup…</main>}
-    <footer className="wrap site-footer"><Brand/><span>Live events in Bengaluru</span></footer>
-    {selected&&<Checkout event={catalog.data?.find(e=>e.id===selected.id)??selected} now={now} refresh={refresh} close={()=>setSelected(null)} viewBookings={()=>{setSelected(null);location.hash='bookings'}}/>}
-  </>
+function Dashboard({ user, logout }: { user: User; logout: () => void }) {
+  const [revision, setRevision] = useState(0),
+    [page, setPage] = useState(location.hash.slice(1) || 'discover')
+  const [selected, setSelected] = useState<Show | null>(null),
+    [menu, setMenu] = useState(false),
+    [signoutError, setSignoutError] = useState('')
+  const menuRef = useRef<HTMLDivElement>(null)
+  const [now, setNow] = useState(Date.now)
+  const catalog = useRemote<Show[]>('/events', revision)
+  function refresh() {
+    setRevision((r) => r + 1)
+  }
+  useEffect(() => {
+    const route = () => {
+      setPage(location.hash.slice(1) || 'discover')
+      setSelected(null)
+      setMenu(false)
+      window.scrollTo(0, 0)
+    }
+    const focus = () => {
+      setNow(Date.now())
+      refresh()
+    }
+    window.addEventListener('hashchange', route)
+    window.addEventListener('focus', focus)
+    const tick = setInterval(() => setNow(Date.now()), 1000)
+    return () => {
+      clearInterval(tick)
+      window.removeEventListener('hashchange', route)
+      window.removeEventListener('focus', focus)
+    }
+  }, [])
+  useEffect(() => {
+    if (!menu) return
+    function dismiss(e: PointerEvent) {
+      if (!menuRef.current?.contains(e.target as Node)) setMenu(false)
+    }
+    function escape(e: KeyboardEvent) {
+      if (e.key === 'Escape') {
+        setMenu(false)
+        menuRef.current?.querySelector('button')?.focus()
+      }
+    }
+    document.addEventListener('pointerdown', dismiss)
+    document.addEventListener('keydown', escape)
+    return () => {
+      document.removeEventListener('pointerdown', dismiss)
+      document.removeEventListener('keydown', escape)
+    }
+  }, [menu])
+  const active =
+    page === 'bookings'
+      ? 'bookings'
+      : page === 'organizer' && user.role === 'admin'
+        ? 'organizer'
+        : 'discover'
+  const initials = user.name
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((s) => s[0])
+    .join('')
+    .toUpperCase()
+  const nav = [
+    { id: 'discover', name: 'Discover', Icon: Compass },
+    { id: 'bookings', name: 'My bookings', Icon: Ticket },
+    ...(user.role === 'admin'
+      ? [{ id: 'organizer', name: 'Organizer', Icon: SlidersHorizontal }]
+      : []),
+  ]
+  async function signOut() {
+    try {
+      await api('/auth/logout', { method: 'POST' })
+      logout()
+    } catch (e) {
+      setSignoutError(message(e))
+    }
+  }
+  return (
+    <>
+      <a
+        className="skip-link"
+        href="#main"
+        onClick={(e) => {
+          e.preventDefault()
+          const main = document.querySelector('main')
+          main?.setAttribute('tabindex', '-1')
+          main?.focus()
+        }}
+      >
+        Skip to content
+      </a>
+      <header className="masthead">
+        <div className="wrap mast-inner">
+          <a href="#discover" className="brand-link" aria-label="Encore home">
+            <Brand />
+          </a>
+          <nav className="main-nav" aria-label="Main navigation">
+            {nav.map(({ id, name, Icon }) => (
+              <a key={id} href={'#' + id} aria-current={active === id ? 'page' : undefined}>
+                <Icon size={16} />
+                {name}
+              </a>
+            ))}
+          </nav>
+          <div className="header-right">
+            <span className="location">
+              <MapPin size={15} />
+              Bengaluru, IN
+            </span>
+            <div className="account" ref={menuRef}>
+              <button
+                className="account-trigger"
+                aria-label={'Account menu, ' + initials}
+                aria-expanded={menu}
+                onClick={() => setMenu(!menu)}
+              >
+                <span>{initials}</span>
+                <ChevronDown size={13} />
+              </button>
+              {menu && (
+                <div className="account-popup">
+                  <strong>{user.name}</strong>
+                  <small>{user.email}</small>
+                  <button onClick={signOut}>
+                    <LogOut size={15} />
+                    Sign out
+                  </button>
+                  {signoutError && <p role="alert">{signoutError}</p>}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      </header>
+      {active === 'bookings' ? (
+        <Bookings
+          revision={revision}
+          refresh={refresh}
+          now={now}
+          discover={() => (location.hash = 'discover')}
+        />
+      ) : active === 'organizer' ? (
+        <Organizer refresh={refresh} revision={revision} />
+      ) : catalog.error ? (
+        <main id="main" className="wrap subpage">
+          <Retry error={catalog.error} retry={refresh} />
+        </main>
+      ) : catalog.data ? (
+        <Discover
+          catalog={catalog.data}
+          revision={revision}
+          retry={refresh}
+          book={setSelected}
+          now={now}
+        />
+      ) : (
+        <main id="main" className="wrap loading">
+          Opening the lineup…
+        </main>
+      )}
+      <footer className="wrap site-footer">
+        <Brand />
+        <span>Live events in Bengaluru</span>
+      </footer>
+      {selected && (
+        <Checkout
+          event={catalog.data?.find((e) => e.id === selected.id) ?? selected}
+          now={now}
+          refresh={refresh}
+          close={() => setSelected(null)}
+          viewBookings={() => {
+            setSelected(null)
+            location.hash = 'bookings'
+          }}
+        />
+      )}
+    </>
+  )
 }
 
-function App(){
-  const [user,setUser]=useState<User|null>(null),[demo,setDemo]=useState(false),[loading,setLoading]=useState(true)
-  const [error,setError]=useState(''),[notice,setNotice]=useState(''),[attempt,setAttempt]=useState(0)
-  useEffect(()=>{
-    let active=true
-    async function init(){
-      try{
-        const [config,session]=await Promise.all([api<{demo:boolean}>('/config'),api<{user:User}>('/auth/me').catch(e=>{if(e instanceof ApiError&&e.status===401)return null;throw e})])
-        if(active){setDemo(config.demo);setUser(session?.user??null)}
-      }catch(e){if(active)setError(message(e))}
-      finally{if(active)setLoading(false)}
+function App() {
+  const [user, setUser] = useState<User | null>(null),
+    [demo, setDemo] = useState(false),
+    [loading, setLoading] = useState(true)
+  const [error, setError] = useState(''),
+    [notice, setNotice] = useState(''),
+    [attempt, setAttempt] = useState(0)
+  useEffect(() => {
+    let active = true
+    async function init() {
+      try {
+        const [config, session] = await Promise.all([
+          api<{ demo: boolean }>('/config'),
+          api<{ user: User }>('/auth/me').catch((e) => {
+            if (e instanceof ApiError && e.status === 401) return null
+            throw e
+          }),
+        ])
+        if (active) {
+          setDemo(config.demo)
+          setUser(session?.user ?? null)
+        }
+      } catch (e) {
+        if (active) setError(message(e))
+      } finally {
+        if (active) setLoading(false)
+      }
     }
     void init()
-    const expired=()=>{setNotice('Your session has expired. Sign in to continue.');setUser(null)}
-    window.addEventListener('encore:expired',expired)
-    return ()=>{active=false;window.removeEventListener('encore:expired',expired)}
-  },[attempt])
-  if(loading)return <main className="wrap loading" role="status">Opening Encore…</main>
-  if(error)return <main className="wrap subpage"><Retry error={error} retry={()=>{setError('');setLoading(true);setAttempt(a=>a+1)}}/></main>
-  if(!user)return <Auth demo={demo} notice={notice} onAuth={u=>{setNotice('');setUser(u)}}/>
-  return <Dashboard user={user} logout={()=>{setUser(null);setNotice('');location.hash='discover'}}/>
+    const expired = () => {
+      setNotice('Your session has expired. Sign in to continue.')
+      setUser(null)
+    }
+    window.addEventListener('encore:expired', expired)
+    return () => {
+      active = false
+      window.removeEventListener('encore:expired', expired)
+    }
+  }, [attempt])
+  if (loading)
+    return (
+      <main className="wrap loading" role="status">
+        Opening Encore…
+      </main>
+    )
+  if (error)
+    return (
+      <main className="wrap subpage">
+        <Retry
+          error={error}
+          retry={() => {
+            setError('')
+            setLoading(true)
+            setAttempt((a) => a + 1)
+          }}
+        />
+      </main>
+    )
+  if (!user)
+    return (
+      <Auth
+        demo={demo}
+        notice={notice}
+        onAuth={(u) => {
+          setNotice('')
+          setUser(u)
+        }}
+      />
+    )
+  return (
+    <Dashboard
+      user={user}
+      logout={() => {
+        setUser(null)
+        setNotice('')
+        location.hash = 'discover'
+      }}
+    />
+  )
 }
-createRoot(document.getElementById('root')!).render(<App/>)
+createRoot(document.getElementById('root')!).render(<App />)
