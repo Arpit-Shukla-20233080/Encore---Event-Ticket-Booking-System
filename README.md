@@ -1,6 +1,6 @@
 # Encore
 
-Encore is a full-stack ticket desk for live events in Bengaluru. Attendees can discover shows, reserve tickets and cancel before curtain time. Organizers manage the lineup and its inventory. A booking commits the seat change and the purchase receipt together in SQLite.
+Encore is a full-stack ticketing platform for live events in Bengaluru. An attendee can find a show that fits their interests and budget, apply an offer, and pay through a simulated gateway. Organizers use Encore Studio to run the box office, publish venue guides, manage promotions and check in guests.
 
 ![Encore discovery with a featured concert and the upcoming event lineup](docs/screenshots/discover.jpg)
 
@@ -22,7 +22,13 @@ Choose **Attendee** or **Organizer** on the sign-in screen for one-click local a
 | Attendee | `guest@encore.test` | `EncoreLocal2026!` |
 | Organizer | `admin@encore.test` | `EncoreLocal2026!` |
 
-For a quick walkthrough, search for **Windmills**, open **The Jazz Assembly**, choose two tickets and confirm. Open **My bookings** to inspect the receipt and cancel. Sign out via the initials in the header. In the organizer demo, edit an event, add seats or create a free event with zero available tickets to see its sold-out state.
+### Try the two experiences
+
+1. **Attendee.** Search for **Windmills**, choose two Jazz Assembly tickets, and apply **ENCORE10**. A ₹1,500 order becomes ₹1,350. Continue to Encore Pay, select the decline test card, then retry with UPI. Your wallet shows the discounted receipt. Cancelling before the show restores both seats and marks the demo payment refunded.
+2. **Discovery.** Open a venue name for its arrival instructions, bookmark an event, then open **For you**. Choose **Sports** and a ₹500 budget to surface City Stride. The saved list and preferences follow the account across sessions. Trending ranks upcoming, available shows by confirmed ticket quantity purchased in the last seven days.
+3. **Organizer.** Sign out through the initials in the header and enter the organizer demo. Studio opens on sales and admissions. Select a show in the performance table to open its guest list, check in a party or export the filtered list. The sidebar also opens inventory, venues and promotions.
+
+Encore Pay uses predefined test instruments for cards, UPI and wallet authorization. It runs entirely on the local service, requires no merchant account, and moves no funds. Studio uses the assessment's existing admin role across the whole catalog. The local seed adds two offers and venue guides. An empty demo ledger also receives sample reservations so the first dashboard has sales to explore. Existing user bookings are preserved.
 
 ### Run the built application
 
@@ -54,7 +60,7 @@ npm run report
 
 `npm run report` type-checks, builds, runs the API suite with coverage gates, tests the compiled application in a browser, and writes the measured results to disk. The browser suite launches an isolated server on port 4317 with a temporary database. To use installed Google Chrome, set `PLAYWRIGHT_CHANNEL=chrome`. To regenerate the screenshots as part of the run, set `ENCORE_SCREENSHOTS=1`. Linux CI installs browser libraries via `npx playwright install --with-deps chromium`.
 
-**The recorded run passed 19 server tests and 6 browser tests.** It exercised separate SQLite writers, transaction rollback, stale quotes, lost responses, authorization, mobile layout, keyboard operation and automated accessibility checks. Every push and pull request is configured to rerun formatting, build and verification. [Dated test report](docs/test-report.md) · [CI workflow](.github/workflows/verify.yml)
+**The recorded clean-restore run passed 25 server tests and 10 browser tests.** It exercised separate SQLite writers, transaction rollback, competing coupon redemptions, lost responses, refunds, personalized results, admission, mobile layout and keyboard operation. The accessibility audit covers five rendered screens. Every push and pull request is configured to rerun formatting, build and verification. [Dated test report](docs/test-report.md) · [CI workflow](.github/workflows/verify.yml)
 
 ### Assessment requirements and evidence
 
@@ -74,7 +80,11 @@ npm run report
 | --- | --- |
 | ![Checkout with a two-ticket price breakdown](docs/screenshots/checkout.jpg) | ![Confirmed tickets with cancellation control](docs/screenshots/bookings.jpg) |
 
-The organizer view includes add, edit, delete and replenishment controls. The mobile discovery view keeps category filters scrollable and stacks event cards in a single column. [Organizer inventory](docs/screenshots/organizer.jpg) · [Mobile discovery](docs/screenshots/discover-mobile.jpg) · [Mobile sign-in](docs/screenshots/sign-in-mobile.jpg)
+| Encore Studio | Encore Pay |
+| --- | --- |
+| ![Organizer metrics, sales activity and event performance](docs/screenshots/studio.jpg) | ![Demo UPI checkout with applied discount](docs/screenshots/gateway.jpg) |
+
+The mobile layout keeps filters and workspace navigation scrollable. [Personalized picks](docs/screenshots/personalized.jpg) · [Guest check-in](docs/screenshots/guest-list.jpg) · [Organizer inventory](docs/screenshots/organizer.jpg) · [Mobile discovery](docs/screenshots/discover-mobile.jpg)
 
 ## System design
 
@@ -85,6 +95,10 @@ flowchart LR
   API --> Auth[Session and role checks]
   Auth --> Catalog[Catalog and search]
   Auth --> Orders[Booking and cancellation]
+  Auth --> Studio[Sales, venues, admissions and offers]
+  Orders --> Quotes[Quote and simulated authorization]
+  Quotes --> DB
+  Studio --> DB
   Catalog --> DB[(SQLite on disk)]
   Orders -->|Single write transaction| DB
 ```
@@ -94,6 +108,10 @@ The implementation uses one deployable service. Express routes validate input wi
 **A checkout has one commit point.** The server takes a write transaction with `BEGIN IMMEDIATE`, looks for an existing buyer-scoped retry key, checks the event time and optional quoted price, decrements inventory with `WHERE seatsAvailable >= ?`, and inserts the receipt. Any failure rolls both writes back. The client reuses its key for the same attempt. If it loses the response, **Check booking status** retrieves the receipt with a read-only request, even if the event just sold out. [Checkout implementation](server/bookings.ts) · [Independent-writer test](tests/durability.test.ts)
 
 **Receipts keep the purchase price.** The API accepts rupees with up to two decimal places. Storage and multiplication use integer paise. The current event price can change independently of the receipt's unit price and total. Times are stored as UTC instants. The UI labels venue times in IST. The server clock decides whether sales and cancellations are still open.
+
+**Offers and payments settle with inventory.** A checkout quote belongs to one buyer, event and quantity. It expires after fifteen minutes or at event start, whichever arrives first. Quotes leave the seats available to other buyers. Confirmation rechecks price, stock, offer activation and remaining redemptions in the write transaction. A declined test instrument leaves inventory untouched. The receipt preserves the assessment's gross ticket total and records the actual discounted amount separately. The original direct booking API remains available for kata clients and creates a reservation without a payment record. [Commerce implementation](server/commerce.ts) · [Checkout and operations tests](tests/experience.test.ts)
+
+**Studio reads the same ledger.** Booked value totals confirmed discounted payment amounts plus the face value of direct reservations. Check-in admits the whole party once. A later eligible cancellation reverses admission, inventory and simulated payment together. Coupon usage counts successful lifetime redemptions, including subsequently refunded orders. [Operations routes](server/studio.ts) · [Browser walkthroughs](e2e/platform.spec.ts)
 
 **Concurrent edits have explicit outcomes.** Booking, cancellation and seat additions increment the event version. The organizer form sends its observed version on edit. A stale edit receives HTTP 409. Deleting an upcoming event with confirmed bookings also returns 409. Other deletions archive the event, keeping its code reserved and historical receipts readable.
 
@@ -110,6 +128,10 @@ OpenAI Codex worked from the supplied assessment in a fresh repository. It read 
 AI made it practical to turn edge cases into executable tests during development. It also made mistakes that the tests exposed. An early inventory validator rejected zero available seats. An early browser flow could complete a purchase on the server and leave the buyer without a receipt after a dropped response. Both fixes have failing-test commits followed by passing implementations. The accessibility audit also caught a mismatch between the visible initials and the account button's accessible name.
 
 The task direction came from the requester. Implementation, testing and documentation in this session were AI-assisted throughout. The commit history identifies Codex as a co-author. The saved conversation and tool records accompany the project in [prompts/](prompts/).
+
+The follow-up request expanded the platform into a shopper experience and a dedicated organizer workspace. The feature guide reproduces the two project requests and explains the delivered work in 18 retrospective master prompts and answers. [Master prompt guide](prompts/MASTER-PROMPTS.md)
+
+For product research, Codex consulted BookMyShow's Bengaluru event discovery and organizer offerings, including browsing, coupons, reporting and gate entry. Encore's code, visual identity, payment simulator and studio were developed for this repository. [Event discovery](https://in.bookmyshow.com/explore/events-bengaluru) · [Organizer services](https://in.bookmyshow.com/list-your-show/)
 
 ## Git bundle
 
