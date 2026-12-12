@@ -1,0 +1,24 @@
+import { test,expect } from '@playwright/test'
+import AxeBuilder from '@axe-core/playwright'
+test('sign-in, keyboard checkout and organizer inventory pass automated WCAG A/AA checks',async({page})=>{
+  async function audit() {
+    const results=await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21a','wcag21aa']).analyze()
+    expect(results.violations.map(v=>({id:v.id,nodes:v.nodes.map(n=>n.target)}))).toEqual([])
+  }
+  await page.goto('/')
+  const enter=page.getByRole('button',{name:'Explore organizer demo'})
+  await expect(enter).toBeVisible()
+  await audit()
+  await enter.focus();await page.keyboard.press('Enter')
+  await expect(page.locator('article.event-card')).toHaveCount(6)
+  await audit()
+  const opener=page.getByRole('button',{name:'Get tickets'})
+  await opener.focus();await page.keyboard.press('Enter')
+  await expect(page.getByRole('dialog')).toBeVisible()
+  await audit()
+  await page.keyboard.press('Escape')
+  await expect(opener).toBeFocused()
+  await page.getByRole('link',{name:'Organizer'}).click()
+  await expect(page.getByRole('table')).toBeVisible()
+  await audit()
+})
