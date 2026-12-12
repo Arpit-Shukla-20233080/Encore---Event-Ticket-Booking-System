@@ -19,7 +19,11 @@ async function demo(page: Page, role: 'attendee' | 'organizer' = 'attendee') {
       name: role === 'attendee' ? 'Explore attendee demo' : 'Explore organizer demo',
     })
     .click()
-  await expect(page.getByRole('heading', { name: 'Upcoming events' })).toBeVisible()
+  await expect(
+    page.getByRole('heading', {
+      name: role === 'organizer' ? 'Sales overview' : 'Upcoming events',
+    }),
+  ).toBeVisible()
 }
 
 test('registration, logout and password login survive a reload', async ({ page }) => {
@@ -129,6 +133,7 @@ test('a lost checkout response can be recovered after all available seats were s
   })
   expect(response.status()).toBe(201)
   const event = await response.json()
+  await page.getByRole('link', { name: 'Discover', exact: true }).click()
   await page.reload()
   const card = page.locator('article.event-card').filter({ hasText: event.name })
   await card.getByRole('button', { name: 'Book tickets' }).click()

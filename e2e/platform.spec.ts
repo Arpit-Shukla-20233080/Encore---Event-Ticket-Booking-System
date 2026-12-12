@@ -5,7 +5,9 @@ async function enter(page: Page, organizer = false) {
   await page
     .getByRole('button', { name: organizer ? 'Explore organizer demo' : 'Explore attendee demo' })
     .click()
-  await expect(page.getByRole('heading', { name: 'Upcoming events' })).toBeVisible()
+  await expect(
+    page.getByRole('heading', { name: organizer ? 'Sales overview' : 'Upcoming events' }),
+  ).toBeVisible()
 }
 async function shot(page: Page, name: string) {
   if (process.env.ENCORE_SCREENSHOTS === '1') {
@@ -64,6 +66,7 @@ test('interests, saved events and venue information survive navigation and reloa
 test('mobile organizer navigation and payment fit a 390px viewport', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await enter(page, true)
+  await page.getByRole('link', { name: 'Discover', exact: true }).click()
   await page.getByRole('button', { name: 'Get tickets', exact: true }).click()
   await page.getByRole('button', { name: 'Continue to payment' }).click()
   await expect(page.getByRole('button', { name: /Pay ₹/ })).toBeVisible()

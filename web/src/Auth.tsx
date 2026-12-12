@@ -24,6 +24,11 @@ export default function Auth({
         '/auth/' + (mode === 'register' ? 'register' : 'login'),
         data,
       )
+      if (
+        result.user.role === 'admin' &&
+        (mode === 'admin' || !location.hash || location.hash === '#discover')
+      )
+        location.hash = 'organizer'
       onAuth(result.user)
     } catch (e) {
       setError(message(e))
