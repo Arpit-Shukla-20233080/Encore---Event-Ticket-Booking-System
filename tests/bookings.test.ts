@@ -41,7 +41,8 @@ test('invalid counts, insufficient stock, missing events and started events cann
   assert.equal((await f.api('POST','/events/missing/book',{tickets:1},f.buyer)).status,404)
   assert.equal((await f.api('POST',f.path+'/book',{tickets:1})).status,401)
   f.setNow(eventInput.startsAt)
-  assert.equal((await f.book(1)).data.error.code,'EVENT_STARTED')
+  const renewed=await f.api('POST','/auth/login',{email:'buyer@example.com',password:'a long test password'})
+  assert.equal((await f.book(1,renewed.data.token)).data.error.code,'EVENT_STARTED')
   assert.equal(f.seats(),5)
 })
 
@@ -87,6 +88,7 @@ test('cancellation closes at the exact start instant',async t=>{
   const f=await setup(t)
   const b=(await f.book(2)).data
   f.setNow(eventInput.startsAt)
-  assert.equal((await f.api('POST','/bookings/'+b.id+'/cancel',{},f.buyer)).data.error.code,'EVENT_STARTED')
+  const renewed=await f.api('POST','/auth/login',{email:'buyer@example.com',password:'a long test password'})
+  assert.equal((await f.api('POST','/bookings/'+b.id+'/cancel',{},renewed.data.token)).data.error.code,'EVENT_STARTED')
   assert.equal(f.seats(),3)
 })

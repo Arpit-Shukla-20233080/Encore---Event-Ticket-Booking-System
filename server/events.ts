@@ -99,8 +99,13 @@ export function eventRouter(db:DatabaseSync,clock:()=>number) {
     res.json(eventView(updated))
   })
   router.delete('/:id',adminOnly,(req,res)=>{
-    const event = findEvent(db,req.params.id)
-    db.prepare('UPDATE events SET archived=1,version=version+1 WHERE id=?').run(event.id)
+    transaction(db,()=>{
+      const event = findEvent(db,req.params.id)
+      const active = db.prepare("SELECT 1 FROM bookings WHERE eventId=? AND status='confirmed' LIMIT 1").get(event.id)
+      if (active && Date.parse(event.startsAt)>clock())
+        throw new HttpError(409,'ACTIVE_BOOKINGS','This event has confirmed tickets and cannot be deleted.')
+      db.prepare('UPDATE events SET archived=1,version=version+1 WHERE id=?').run(event.id)
+    })
     res.sendStatus(204)
   })
   return router

@@ -32,6 +32,15 @@ export function openStore(filename: string) {
       archived INTEGER NOT NULL DEFAULT 0 CHECK(archived IN (0,1))
     ) STRICT;
     CREATE INDEX IF NOT EXISTS upcoming_events ON events(startsAt,code) WHERE archived=0;
+    CREATE TABLE IF NOT EXISTS bookings (
+      id TEXT PRIMARY KEY, userId TEXT NOT NULL REFERENCES users(id), eventId TEXT NOT NULL REFERENCES events(id),
+      tickets INTEGER NOT NULL CHECK(tickets>0), unitCents INTEGER NOT NULL CHECK(unitCents>=0),
+      totalCents INTEGER NOT NULL CHECK(totalCents=tickets*unitCents), bookedAt TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'confirmed' CHECK(status IN ('confirmed','cancelled')), retryKey TEXT,
+      UNIQUE(userId,retryKey)
+    ) STRICT;
+    CREATE INDEX IF NOT EXISTS bookings_owner ON bookings(userId,bookedAt DESC);
+    CREATE INDEX IF NOT EXISTS bookings_event ON bookings(eventId,status);
   `)
   return db
 }
