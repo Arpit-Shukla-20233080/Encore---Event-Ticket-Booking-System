@@ -1,4 +1,4 @@
-import express from 'express'
+import { mountFrontend } from './frontend.ts'
 import { existsSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { createApp } from './app.ts'
@@ -14,15 +14,7 @@ if (
 if (demo) await seedDemo(db)
 const app = createApp(db, { demo })
 const dist = resolve('dist')
-if (existsSync(resolve(dist, 'index.html'))) {
-  app.use('/assets', express.static(resolve(dist, 'assets'), { immutable: true, maxAge: '1y' }))
-  app.use(express.static(dist, { index: false }))
-  app.get('/{*path}', (req, res) => {
-    if (req.accepts('html') && !req.path.split('/').pop()?.includes('.'))
-      res.sendFile(resolve(dist, 'index.html'))
-    else res.sendStatus(404)
-  })
-}
+if (existsSync(resolve(dist, 'index.html'))) mountFrontend(app, dist)
 const port = Number(process.env.PORT || 3001)
 const host = process.env.HOST || '127.0.0.1'
 const server = app.listen(port, host, () =>
