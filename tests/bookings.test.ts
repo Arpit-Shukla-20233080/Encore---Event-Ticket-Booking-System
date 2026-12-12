@@ -64,6 +64,9 @@ test('retry keys are scoped to the buyer and reject reuse with different quantit
   const responses=await Promise.all([f.book(2,f.buyer,key),f.book(2,f.buyer,key)])
   assert.deepEqual(responses.map(r=>r.status).sort(),[200,201])
   assert.equal(responses[0].data.id,responses[1].data.id)
+  const receipt='/bookings/checkout/'+key['Idempotency-Key']
+  assert.equal((await f.api('GET',receipt,undefined,f.buyer)).data.id,responses[0].data.id)
+  assert.equal((await f.api('GET',receipt,undefined,f.admin)).status,404)
   assert.equal((await f.book(1,f.buyer,key)).status,409)
   const other=await f.api('POST','/events',{...eventInput,code:'NEW'},f.admin)
   assert.equal((await f.api('POST','/events/'+other.data.id+'/book',{tickets:2},f.buyer,key)).status,409)
