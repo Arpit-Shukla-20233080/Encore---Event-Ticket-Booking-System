@@ -6,14 +6,8 @@ import { adminOnly } from './auth.ts'
 import { HttpError } from './errors.ts'
 import { transaction } from './store.ts'
 
-const money = z.number().min(0).max(1_000_000).refine(v => Number(v.toFixed(2)) === v,'Use up to two decimal places.')
-export const count = z.number().int().min(1).max(1_000_000)
-const boundedText = (max: number) => z.string().trim().min(1).max(max)
-const eventFields = z.object({
-  code: boundedText(32).toUpperCase().regex(/^[A-Z0-9][A-Z0-9_-]*$/),
-  name: boundedText(100), venue: boundedText(120), category: boundedText(40),
-  startsAt: z.iso.datetime({offset:true}), ticketPrice: money, seatsAvailable: count.min(0)
-})
+import { money, count, eventFields, findEvent, eventView, type EventRow } from './catalog.ts'
+
 const changes = eventFields.partial().extend({version: z.number().int().positive().optional()})
   .refine(v => Object.keys(v).some(k=>k !== 'version'),'Supply an event field to update.')
 const boundary = z.union([z.iso.date(), z.iso.datetime({offset:true})])
@@ -23,18 +17,6 @@ const filters = z.object({
   venue:z.string().trim().max(120).optional(), category:z.string().trim().max(40).optional(),
   minPrice:priceFilter.optional(), maxPrice:priceFilter.optional(), dateFrom:boundary.optional(), dateTo:boundary.optional()
 })
-export type EventRow = {
-  id:string, code:string, name:string, venue:string, category:string, startsAt:string,
-  priceCents:number, seatsAvailable:number, version:number, archived:number
-}
-export function eventView({priceCents,archived:_archived,...event}: EventRow) {
-  return {...event,ticketPrice:priceCents/100}
-}
-export function findEvent(db: DatabaseSync,id: string) {
-  const event = db.prepare('SELECT * FROM events WHERE id=? AND archived=0').get(id) as EventRow|undefined
-  if (!event) throw new HttpError(404,'EVENT_NOT_FOUND','This event is no longer available.')
-  return event
-}
 function uniqueCode(db: DatabaseSync,code:string,id:string) {
   if (db.prepare('SELECT id FROM events WHERE code=? AND id<>?').get(code,id))
     throw new HttpError(409,'EVENT_CODE_TAKEN','An event already uses this code.')

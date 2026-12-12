@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import type { DatabaseSync } from 'node:sqlite'
 import { Router } from 'express'
 import { z } from 'zod'
-import { count, eventView, findEvent, type EventRow } from './events.ts'
+import { count, eventView, findEvent, type EventRow } from './catalog.ts'
 import { HttpError } from './errors.ts'
 import { transaction } from './store.ts'
 
