@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import type { DatabaseSync } from 'node:sqlite'
 import { Router } from 'express'
 import { z } from 'zod'
-import { count, eventView, findEvent, type EventRow } from './catalog.ts'
+import { count, money, eventView, findEvent, type EventRow } from './catalog.ts'
 import { HttpError } from './errors.ts'
 import { transaction } from './store.ts'
 
@@ -27,7 +27,7 @@ function beforeStart(startsAt:string,now:number) {
 export function bookingRouter(db:DatabaseSync,clock:()=>number) {
   const router=Router()
   router.post('/events/:id/book',(req,res)=>{
-    const {tickets}=z.object({tickets:count}).parse(req.body)
+    const {tickets,expectedUnitPrice}=z.object({tickets:count,expectedUnitPrice:money.optional()}).parse(req.body)
     const key=z.string().min(1).max(128).optional().parse(req.get('Idempotency-Key')) ?? null
     const userId:string=res.locals.user.id
     const eventId=req.params.id
@@ -43,6 +43,8 @@ export function bookingRouter(db:DatabaseSync,clock:()=>number) {
       const event=findEvent(db,eventId)
       const now=clock()
       beforeStart(event.startsAt,now)
+      if(expectedUnitPrice!==undefined && Math.round(expectedUnitPrice*100)!==event.priceCents)
+        throw new HttpError(409,'PRICE_CHANGED','The ticket price changed. Review the updated total and confirm again.')
       const debit=db.prepare(`UPDATE events SET seatsAvailable=seatsAvailable-?,version=version+1
         WHERE id=? AND seatsAvailable>=?`).run(tickets,eventId,tickets)
       if (!debit.changes) throw new HttpError(409,'INSUFFICIENT_SEATS','There are not enough tickets available.')

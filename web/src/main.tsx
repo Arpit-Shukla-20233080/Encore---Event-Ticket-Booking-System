@@ -37,12 +37,13 @@ function Dashboard({user,logout}:{user:User,logout:()=>void}) {
     return ()=>{document.removeEventListener('pointerdown',dismiss);document.removeEventListener('keydown',escape)}
   },[menu])
   const active=page==='bookings'?'bookings':page==='organizer'&&user.role==='admin'?'organizer':'discover'
+  const initials=user.name.split(/\s+/).slice(0,2).map(s=>s[0]).join('').toUpperCase()
   const nav=[{id:'discover',name:'Discover',Icon:Compass},{id:'bookings',name:'My bookings',Icon:Ticket},...(user.role==='admin'?[{id:'organizer',name:'Organizer',Icon:SlidersHorizontal}]:[])]
   async function signOut(){try{await api('/auth/logout',{method:'POST'});logout()}catch(e){setSignoutError(message(e))}}
   return <><a className="skip-link" href="#main" onClick={e=>{e.preventDefault();const main=document.querySelector('main');main?.setAttribute('tabindex','-1');main?.focus()}}>Skip to content</a>
     <header className="masthead"><div className="wrap mast-inner"><a href="#discover" className="brand-link" aria-label="Encore home"><Brand/></a>
       <nav className="main-nav" aria-label="Main navigation">{nav.map(({id,name,Icon})=><a key={id} href={'#'+id} aria-current={active===id?'page':undefined}><Icon size={16}/>{name}</a>)}</nav>
-      <div className="header-right"><span className="location"><MapPin size={15}/>Bengaluru, IN</span><div className="account" ref={menuRef}><button className="account-trigger" aria-label="Account menu" aria-expanded={menu} onClick={()=>setMenu(!menu)}><span>{user.name.split(/\s+/).slice(0,2).map(s=>s[0]).join('').toUpperCase()}</span><ChevronDown size={13}/></button>
+      <div className="header-right"><span className="location"><MapPin size={15}/>Bengaluru, IN</span><div className="account" ref={menuRef}><button className="account-trigger" aria-label={'Account menu, '+initials} aria-expanded={menu} onClick={()=>setMenu(!menu)}><span>{initials}</span><ChevronDown size={13}/></button>
       {menu&&<div className="account-popup"><strong>{user.name}</strong><small>{user.email}</small><button onClick={signOut}><LogOut size={15}/>Sign out</button>{signoutError&&<p role="alert">{signoutError}</p>}</div>}</div></div>
     </div></header>
     {active==='bookings'?<Bookings revision={revision} refresh={refresh} now={now} discover={()=>location.hash='discover'}/>:active==='organizer'?<Organizer refresh={refresh} revision={revision}/>:
