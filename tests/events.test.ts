@@ -60,3 +60,12 @@ test('inventory rejects malformed event fields and invalid seat additions withou
   const list=await api('GET','/events',undefined,admin)
   assert.equal(list.data[0].seatsAvailable,5)
 })
+
+test('a sold-out free event remains discoverable and can be restocked',async t=>{
+  const {api,account}=await fixture(t)
+  const admin=await account('admin@demo.test',true)
+  const result=await api('POST','/events',{...eventInput,seatsAvailable:0,ticketPrice:0},admin)
+  assert.equal(result.status,201)
+  assert.equal((await api('GET','/events/search?maxPrice=0',undefined,admin)).data.length,1)
+  assert.equal((await api('POST','/events/'+result.data.id+'/add-seats',{seats:1},admin)).data.seatsAvailable,1)
+})
