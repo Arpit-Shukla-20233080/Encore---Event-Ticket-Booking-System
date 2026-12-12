@@ -1,0 +1,43 @@
+import express, { type ErrorRequestHandler } from 'express'
+import helmet from 'helmet'
+import { randomUUID } from 'node:crypto'
+import type { DatabaseSync } from 'node:sqlite'
+import { z } from 'zod'
+import { authRouter } from './auth.ts'
+import { HttpError } from './errors.ts'
+
+export function createApp(db: DatabaseSync, options: {clock?: () => number} = {}) {
+  const clock = options.clock ?? Date.now
+  const app = express()
+  app.disable('x-powered-by')
+  app.use(helmet({contentSecurityPolicy:{directives:{'upgrade-insecure-requests': process.env.NODE_ENV === 'production' ? [] : null}}}))
+  app.use('/api', (req,res,next) => {
+    res.set({'Cache-Control':'no-store','X-Request-Id':randomUUID()})
+    if (!['GET','HEAD','OPTIONS'].includes(req.method) && req.headers['sec-fetch-site'] === 'cross-site')
+      throw new HttpError(403,'CROSS_SITE','Cross-site changes are blocked.')
+    next()
+  })
+  app.use(express.json({limit:'16kb'}))
+  app.get('/api/health',(_req,res) => {db.prepare('SELECT 1').get(); res.json({status:'ok'})})
+  app.use('/api/auth',authRouter(db,clock))
+  app.use('/api', () => { throw new HttpError(404,'NOT_FOUND','This API route does not exist.') })
+  const errors: ErrorRequestHandler = (err,_req,res,_next) => {
+    if (err instanceof z.ZodError) {
+      const fields = err.issues.map(i => ({field:i.path.join('.'),message:i.message}))
+      res.status(400).json({error:{code:'VALIDATION',message:fields.map(f => [f.field,f.message].filter(Boolean).join(': ')).join('. '),fields}})
+      return
+    }
+    if (err instanceof HttpError) {
+      res.status(err.status).json({error:{code:err.code,message:err.message}})
+      return
+    }
+    if (err.type === 'entity.parse.failed' || err.type === 'entity.too.large') {
+      res.status(err.status).json({error:{code:'INVALID_BODY',message:'Send a valid JSON body up to 16 KB.'}})
+      return
+    }
+    console.error({requestId:res.get('X-Request-Id'),message:err.message})
+    res.status(500).json({error:{code:'INTERNAL',message:'Something went wrong. Please try again.'}})
+  }
+  app.use(errors)
+  return app
+}
