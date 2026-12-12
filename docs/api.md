@@ -113,7 +113,7 @@ Errors use `{"error":{"code":"…","message":"…"}}`. Validation errors also in
 | POST /events/:id/waitlist | Join an upcoming sold-out show. Repeated joins create one membership. |
 | GET /me/notifications | Persistent availability alerts with current seats, scheduled start and archive status. |
 | GET /bookings/:id/calendar | The buyer’s confirmed booking as a downloadable iCalendar file. Foreign or cancelled reservations return 404. |
-| POST /assistant | `{question,tool?}` returns a summary and linked evidence. The optional intent is one of catalog, venue, wallet, report or clarify. The caller’s session always determines the scope. |
+| POST /assistant | `{question,tool?,location?,neighborhood?}` returns a summary and linked evidence. A nearby catalog question also returns matching neighborhoods. Supply a `location` with numeric `latitude` and `longitude` to order results by straight-line distance, or a neighborhood name to filter them. The optional intent is one of catalog, venue, wallet, report or clarify. The caller’s session always determines the scope. |
 | GET /model/weights | Signed-in, same-origin access to explicitly installed local weights. Returns 404 until setup. |
 
 ## Organization workspaces

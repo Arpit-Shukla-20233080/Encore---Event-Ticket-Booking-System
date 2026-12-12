@@ -1,4 +1,5 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
+import type { AssistantAnswer } from '../../shared/assistant'
 import type { Show } from './api'
 import { api, send, message, dateLabel } from './api'
 import { useRemote, ErrorNote } from './ui'
@@ -231,15 +232,116 @@ export function AccountFlow({ page, back }: { page: string; back: string }) {
     </main>
   )
 }
+function AnswerDetails({ answer }: { answer: AssistantAnswer }) {
+  return (
+    <section className="studio-panel" aria-live="polite">
+      <small>{answer.mode}</small>
+      <h2>{answer.summary}</h2>
+      {answer.facts.map((f) => (
+        <p key={f.href + f.text}>
+          <a className="text-link" href={f.href}>
+            {f.text}
+          </a>
+        </p>
+      ))}
+    </section>
+  )
+}
+
+function NearbyAnswers({ initial, question }: { initial: AssistantAnswer; question: string }) {
+  const [answer, setAnswer] = useState(initial),
+    [area, setArea] = useState(''),
+    [notice, setNotice] = useState(''),
+    [locating, setLocating] = useState(false)
+  const revision = useRef(0)
+  async function locate() {
+    const id = ++revision.current
+    setArea('')
+    setAnswer(initial)
+    setLocating(true)
+    setNotice('Waiting for your location. You can also choose a neighborhood.')
+    try {
+      const position = await new Promise<GeolocationPosition>((resolve, reject) => {
+        if (!navigator.geolocation) {
+          reject()
+          return
+        }
+        navigator.geolocation.getCurrentPosition(resolve, reject, {
+          timeout: 8000,
+          maximumAge: 60000,
+        })
+      }).catch(() => null)
+      if (id !== revision.current) return
+      if (!position) {
+        setNotice('Location is unavailable. Choose a neighborhood or browse the Bengaluru results.')
+        return
+      }
+      const { latitude, longitude } = position.coords
+      const result = await send<AssistantAnswer>('/assistant', {
+        question,
+        location: { latitude, longitude },
+      })
+      if (id === revision.current) {
+        setAnswer(result)
+        setNotice('')
+      }
+    } catch (e) {
+      if (id === revision.current) setNotice(message(e))
+    } finally {
+      if (id === revision.current) setLocating(false)
+    }
+  }
+  useEffect(() => {
+    void locate()
+    return () => {
+      revision.current++
+    }
+  }, [question, initial])
+  async function choose(neighborhood: string) {
+    const id = ++revision.current
+    setArea(neighborhood)
+    setLocating(false)
+    setNotice('')
+    setAnswer(initial)
+    if (!neighborhood) return
+    try {
+      const result = await send<AssistantAnswer>('/assistant', { question, neighborhood })
+      if (id === revision.current) setAnswer(result)
+    } catch (e) {
+      if (id === revision.current) {
+        setArea('')
+        setNotice(message(e))
+      }
+    }
+  }
+  return (
+    <>
+      <div className="map-tools">
+        <button className="btn outline" disabled={locating} onClick={locate}>
+          Use my location
+        </button>
+        <label>
+          Neighborhood
+          <select value={area} onChange={(e) => choose(e.target.value)}>
+            <option value="">All Bengaluru</option>
+            {initial.neighborhoods?.map((n) => (
+              <option key={n}>{n}</option>
+            ))}
+          </select>
+        </label>
+      </div>
+      {notice && <p role="status">{notice}</p>}
+      <AnswerDetails answer={answer} />
+    </>
+  )
+}
+
 export function Help() {
   const config = useRemote<{ model: boolean }>('/config', 0),
     [fast, setFast] = useState(false)
   const [question, set] = useState(''),
-    [result, setResult] = useState<{
-      mode: string
-      summary: string
-      facts: { text: string; href: string }[]
-    } | null>(null),
+    [result, setResult] = useState<AssistantAnswer | null>(null),
+    [submitted, setSubmitted] = useState(''),
     [error, setError] = useState(''),
     [busy, setBusy] = useState(false)
   async function ask(e: FormEvent) {
@@ -247,6 +349,7 @@ export function Help() {
     setBusy(true)
     setError('')
     setResult(null)
+    setSubmitted(question)
     try {
       setResult(
         config.data?.model && !fast
@@ -285,19 +388,12 @@ export function Help() {
         </button>
       </form>
       {error && <ErrorNote>{error}</ErrorNote>}
-      {result && (
-        <section className="studio-panel" aria-live="polite">
-          <small>{result.mode}</small>
-          <h2>{result.summary}</h2>
-          {result.facts.map((f) => (
-            <p key={f.text}>
-              <a className="text-link" href={f.href}>
-                {f.text}
-              </a>
-            </p>
-          ))}
-        </section>
-      )}
+      {result &&
+        (result.neighborhoods && result.facts.length ? (
+          <NearbyAnswers initial={result} question={submitted} />
+        ) : (
+          <AnswerDetails answer={result} />
+        ))}
     </main>
   )
 }

@@ -1,7 +1,7 @@
 import { Wllama } from '@wllama/wllama/esm/index.js'
 import wasm from '@wllama/wllama/esm/single-thread/wllama.wasm?url'
 import { send } from './api'
-type Answer = { summary: string; mode: string; facts: { text: string; href: string }[] }
+import type { AssistantAnswer } from '../../shared/assistant'
 let runtime: Wllama | null = null,
   idle: ReturnType<typeof setTimeout> | undefined
 async function load() {
@@ -45,7 +45,7 @@ async function select(model: Wllama, question: string, options: string[]) {
 }
 let active = false
 export async function answer(question: string) {
-  if (active) return send<Answer>('/assistant', { question })
+  if (active) return send<AssistantAnswer>('/assistant', { question })
   active = true
   clearTimeout(idle)
   let tool: string | undefined,
@@ -64,7 +64,7 @@ export async function answer(question: string) {
     model = null
   }
   try {
-    const result = await send<Answer>('/assistant', { question, tool })
+    const result = await send<AssistantAnswer>('/assistant', { question, tool })
     if (model && result.mode !== 'Account boundary') {
       const options = [result.summary, ...result.facts.slice(0, 2).map((f) => f.text)]
       try {

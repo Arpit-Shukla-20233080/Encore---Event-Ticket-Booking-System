@@ -2,15 +2,18 @@ import type { DatabaseSync } from 'node:sqlite'
 import { Router } from 'express'
 import { z } from 'zod'
 import type { User } from '../shared/contracts.ts'
+import type { SearchLocation } from '../shared/assistant.ts'
 
 import { report, localDay } from './reports.ts'
 
 type Evidence = { text: string; href: string }
+const nearbyPhrase = /\b(?:near\s+me|nearby|around\s+me|closest\s+to\s+me|near\s+my\s+location)\b/i
 const money = (paise: number) =>
   '₹' + (paise / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 })
 const categories: Record<string, string> = {
   comedy: 'Comedy',
   concert: 'Concert',
+  concerts: 'Concert',
   jazz: 'Music',
   music: 'Music',
   theatre: 'Theatre',
@@ -24,14 +27,34 @@ function intent(q: string) {
   if (/\b(paid|pay|receipt|bookings?|my tickets|wallet|coupon savings)\b/i.test(q)) return 'wallet'
   if (/\b(entrance|transit|venue|address|reach|directions)\b/i.test(q)) return 'venue'
   if (
-    /event|weekend|under|accessible|show|concert|comedy|workshop|theatre|sports|family|find/i.test(
+    nearbyPhrase.test(q) ||
+    /event|weekend|under|accessible|show|concert|music|comedy|workshop|theatre|sports|family|find/i.test(
       q,
     )
   )
     return 'catalog'
   return 'clarify'
 }
-function lookup(db: DatabaseSync, user: User, tool: string, q: string, now: number) {
+// Straight-line distance on a sphere, in km. Venue coordinates are stored in degrees.
+function distanceKm(origin: SearchLocation, latitude: number, longitude: number) {
+  const radians = Math.PI / 180
+  const a =
+    Math.sin(((latitude - origin.latitude) * radians) / 2) ** 2 +
+    Math.cos(origin.latitude * radians) *
+      Math.cos(latitude * radians) *
+      Math.sin(((longitude - origin.longitude) * radians) / 2) ** 2
+  return 12742 * Math.asin(Math.min(1, Math.sqrt(a)))
+}
+
+function lookup(
+  db: DatabaseSync,
+  user: User,
+  tool: string,
+  q: string,
+  now: number,
+  location?: SearchLocation,
+  neighborhood?: string,
+) {
   let summary = '',
     facts: Evidence[] = []
   if (tool === 'wallet') {
@@ -121,6 +144,7 @@ function lookup(db: DatabaseSync, user: User, tool: string, q: string, now: numb
       ? 'Venue guide.'
       : 'Which venue do you mean? Include its name to look up the entrance and transit.'
   } else if (tool === 'catalog') {
+    const nearby = nearbyPhrase.test(q)
     const cat = Object.keys(categories).find((k) => q.toLowerCase().includes(k)),
       wheel = /wheelchair|accessible|step.free/i.test(q)
     const max = q.match(
@@ -137,12 +161,13 @@ function lookup(db: DatabaseSync, user: User, tool: string, q: string, now: numb
       sat = mid + (weekday === 0 ? -1 : 6 - weekday) * 86400000
     const shows = db
       .prepare(
-        `SELECT e.*,v.stepFree,v.neighborhood FROM events e LEFT JOIN venue_details v ON v.name=e.venue WHERE archived=0 AND seatsAvailable>0 AND startsAt>? AND (? IS NULL OR category=? COLLATE NOCASE) AND (? IS NULL OR priceCents<=?) AND (?=0 OR stepFree=1) AND startsAt>=? AND (?=0 OR startsAt<?) ORDER BY startsAt,code`,
+        `SELECT e.*,v.stepFree,v.neighborhood,v.lat,v.lng FROM events e LEFT JOIN venue_details v ON v.name=e.venue WHERE archived=0 AND seatsAvailable>0 AND startsAt>? AND (? IS NULL OR category=? COLLATE NOCASE OR (?='music' AND category='Concert' COLLATE NOCASE)) AND (? IS NULL OR priceCents<=?) AND (?=0 OR stepFree=1) AND startsAt>=? AND (?=0 OR startsAt<?) ORDER BY startsAt,code`,
       )
       .all(
         new Date(now).toISOString(),
         cat ? categories[cat] : null,
         cat ? categories[cat] : null,
+        cat ?? null,
         budget,
         budget,
         Number(wheel),
@@ -156,8 +181,9 @@ function lookup(db: DatabaseSync, user: User, tool: string, q: string, now: numb
     )?.neighborhood
     const exact = shows.filter((e) => q.toLowerCase().includes(String(e.name).toLowerCase()))
     const terms = q
+      .replace(nearbyPhrase, ' ')
       .replace(
-        /\b(which|what|are|there|any|events?|shows?|find|me|happening|this|weekend|under|below|less|than|at|most|up|to|wheelchair|accessible|step|free|in|bengaluru|the|some|please|for|can|you|a|an|with|i|see|list|is|tickets?|available|cost|price|rupees|rs|inr)\b/gi,
+        /\b(which|what|are|there|any|events?|shows?|find|me|happening|upcoming|this|weekend|under|below|less|than|at|most|up|to|wheelchair|accessible|step|free|in|bengaluru|the|some|please|for|can|you|a|an|with|i|see|list|is|tickets?|available|cost|price|rupees|rs|inr)\b/gi,
         ' ',
       )
       .replace(/[₹\d.,?!-]/g, ' ')
@@ -172,18 +198,39 @@ function lookup(db: DatabaseSync, user: User, tool: string, q: string, now: numb
             .toLowerCase()
             .includes(w),
       )
-    const matched = (
-      exact.length
-        ? exact
-        : shows.filter(
-            (e) =>
-              (!area || e.neighborhood === area) &&
-              terms.every((w) =>
-                (e.name + ' ' + e.venue + ' ' + e.category).toLowerCase().includes(w),
-              ),
-          )
-    ).slice(0, 5)
-    facts = matched.map((e) => ({
+    const matched = exact.length
+      ? exact
+      : shows.filter(
+          (e) =>
+            (!area || e.neighborhood === area) &&
+            terms.every((w) =>
+              (e.name + ' ' + e.venue + ' ' + e.category).toLowerCase().includes(w),
+            ),
+        )
+    const neighborhoods = [
+      ...new Set(
+        matched.map((e) => e.neighborhood).filter((s): s is string => typeof s === 'string' && !!s),
+      ),
+    ].sort()
+    const ranked = matched
+      .filter(
+        (e) =>
+          !nearby ||
+          !neighborhood ||
+          String(e.neighborhood).toLowerCase() === neighborhood.toLowerCase(),
+      )
+      .map((e) => ({
+        event: e,
+        km:
+          nearby && location && typeof e.lat === 'number' && typeof e.lng === 'number'
+            ? distanceKm(location, e.lat, e.lng)
+            : null,
+      }))
+    const byDistance = nearby && !!location
+    const results = byDistance
+      ? ranked.filter((r) => r.km !== null).sort((a, b) => a.km! - b.km!)
+      : ranked
+    facts = results.slice(0, 5).map(({ event: e, km }) => ({
       text:
         e.name +
         ' · ' +
@@ -194,22 +241,47 @@ function lookup(db: DatabaseSync, user: User, tool: string, q: string, now: numb
         money(Number(e.priceCents)) +
         ' · ' +
         e.seatsAvailable +
-        ' available',
+        ' available' +
+        (km === null ? '' : ' · ' + km.toFixed(1) + ' km away'),
       href: '#event/' + e.id,
     }))
     summary = facts.length
       ? 'Available events matching your question.'
       : 'No available event matches those filters in the catalog.'
+    if (nearby) {
+      if (facts.length) {
+        if (byDistance) summary = 'Closest matching Bengaluru events, by straight-line distance.'
+        else if (neighborhood) summary = 'Available events in ' + neighborhood + '.'
+        else
+          summary =
+            'Upcoming Bengaluru events. Use your location to sort by distance, or choose a neighborhood.'
+      } else if (byDistance && ranked.length)
+        summary =
+          'The matching venues have no map coordinates. Choose a neighborhood to see their events.'
+      return { summary, facts, neighborhoods }
+    }
   } else summary = 'Which event, venue, receipt or sales period would you like to look up?'
   return { summary, facts }
 }
 export function assistantRouter(db: DatabaseSync, clock: () => number) {
   const r = Router()
   r.post('/assistant', async (req, res) => {
-    const { question: q, tool: requested } = z
+    const {
+      question: q,
+      tool: requested,
+      location,
+      neighborhood,
+    } = z
       .object({
         tool: z.enum(['catalog', 'wallet', 'venue', 'report', 'clarify']).optional(),
         question: z.string().trim().min(1).max(500),
+        location: z
+          .object({
+            latitude: z.number().min(-90).max(90),
+            longitude: z.number().min(-180).max(180),
+          })
+          .optional(),
+        neighborhood: z.string().trim().min(1).max(120).optional(),
       })
       .parse(req.body)
     const u: User = res.locals.user
@@ -232,7 +304,7 @@ export function assistantRouter(db: DatabaseSync, clock: () => number) {
     if (tool === 'clarify' && requested === 'venue' && /where|arrive/i.test(q)) tool = requested
     if (tool === 'clarify' && requested === 'wallet' && /my|mine/i.test(q)) tool = requested
     if (tool === 'clarify' && requested === 'report' && /turnover|income/i.test(q)) tool = requested
-    const result = lookup(db, u, tool, q, clock())
+    const result = lookup(db, u, tool, q, clock(), location, neighborhood)
     res.json({ mode, ...result })
   })
   return r
